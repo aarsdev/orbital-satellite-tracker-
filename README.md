@@ -38,4 +38,7 @@ Satellite positions are propagated estimates intended for educational and visual
 Author
 
 Created by Aarush Balamurugan
-Would you like me to expand this README.md with installation and local setup instructions, tech stack badges, or a project folder structure section if you tell me what frameworks or libraries you built it with?
+
+BUGS
+
+Please reach out to me on Github about any bug you experince it is still in testing mode.
