@@ -1,6 +1,26 @@
 {
   "schema": 1,
-  "retrievedAt": null,
-  "publishedAt": "2026-12-20T18:06:55Z",
-  "note": "Initial retrieval time was not recorded by the original workflow; publishedAt is the snapshot commit time, not an exact provider fetch time."
+  "retrievedAt": "2026-12-20T21:50:30Z",
+  "schedule": "GitHub Actions scheduled snapshots; typically every 30 minutes",
+  "providers": {
+    "CelesTrak": {
+      "retrievedAt": "2026-12-20T21:50:30Z",
+      "files": [
+        "stations.tle",
+        "gps-ops.tle",
+        "weather.tle",
+        "geo.tle",
+        "science.tle",
+        "starlink.tle"
+      ]
+    },
+    "NOAA SWPC": {
+      "retrievedAt": "2026-12-20T21:50:30Z",
+      "files": [
+        "solar-wind.json",
+        "planetary-k-index.json",
+        "xray-flares.json"
+      ]
+    }
+  }
 }
