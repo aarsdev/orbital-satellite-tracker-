@@ -65,6 +65,7 @@ let hidden = new Set(), filter = "all", limit = 80, favorites = new Set(), compa
 let sources = new Map(SOURCES.map(([key]) => [key, { state: "idle", observedAt: null, detail: "Not requested", error: "" }]));
 let snapshotMeta = null, currentObserver = cityObserver(CITIES[0]), analysisTime = new Date();
 let scene = null, camera = null, renderer = null, controls = null, raycaster = null;
+let textureRequest = 0;
 let earth = null, pointCloud = null, cityLayer = null, selectedMarker = null, orbitLine = null;
 let pointPositions = null, pointColors = null, renderHandle = 0, sceneDirty = true, lastFrame = 0, cameraFlight = null;
 let propagationBusy = false, propagationAgain = false, propagationCycle = 0, lastPositionUpdate = null;
@@ -228,6 +229,7 @@ function initControls() {
   });
   $("earthLayer").addEventListener("change", (event) => loadEarthTexture(event.target.value));
   $("cinemaMode").addEventListener("click", toggleFullscreen);
+  $("exitCinema").addEventListener("click", toggleFullscreen);
   document.addEventListener("fullscreenchange", () => { $("cinemaMode").textContent = document.fullscreenElement ? "EXIT FULL SCREEN" : "FULL SCREEN"; resizeScene(); });
   document.querySelectorAll("[data-category-toggle]").forEach((input) => input.addEventListener("change", () => {
     if (input.checked) hidden.delete(input.dataset.categoryToggle);
@@ -280,12 +282,17 @@ function initScene(THREElib, controlsLib) {
     scene.add(new THREE.AmbientLight(0x8ca0b5, 1.15));
     const key = new THREE.DirectionalLight(0xf1f6f7, 2.4); key.position.set(-4, 3, 5); scene.add(key);
     const fill = new THREE.DirectionalLight(0x347597, 0.45); fill.position.set(4, -2, -4); scene.add(fill);
-    earth = new THREE.Mesh(new THREE.SphereGeometry(1, 72, 48), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0.02 }));
+    earth = new THREE.Mesh(new THREE.SphereGeometry(1, 72, 48), new THREE.MeshStandardMaterial({ color: 0x315c87, roughness: 1, metalness: 0.02 }));
     scene.add(earth); loadEarthTexture("blue");
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.035, 48, 32), new THREE.MeshBasicMaterial({ color: 0x3b8eb0, transparent: true, opacity: 0.055, side: THREE.BackSide, depthWrite: false })));
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.012, 48, 32), new THREE.MeshBasicMaterial({ color: 0x77bdd0, transparent: true, opacity: 0.055, side: THREE.BackSide, depthWrite: false })));
     addStars(); addCities(); initPointCloud();
     selectedMarker = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: true, depthWrite: false }));
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(0.032, 0.041, 32),
+      new THREE.MeshBasicMaterial({ color: 0x81baff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide })
+    );
+    selectedMarker.add(halo);
     selectedMarker.visible = false; selectedMarker.renderOrder = 5; scene.add(selectedMarker);
     canvas.addEventListener("pointerdown", (event) => { canvas.dataset.down = `${event.clientX},${event.clientY}`; });
     canvas.addEventListener("pointerup", pickSatellite);
@@ -344,10 +351,13 @@ function vectorAt(lat, lon, radius = 1) {
 function loadEarthTexture(layer) {
   if (!THREE || !earth) return;
   const files = { blue: "earth-blue-marble.jpg", night: "earth-night.jpg", topo: "earth-topology.png" };
-  new THREE.TextureLoader().load(`https://unpkg.com/three-globe/example/img/${files[layer] ?? files.blue}`, (texture) => {
+  const request = ++textureRequest;
+  new THREE.TextureLoader().load(`./assets/${files[layer] ?? files.blue}`, (texture) => {
+    if (request !== textureRequest) { texture.dispose(); return; }
+    earth.material.color.set(0xffffff);
     texture.colorSpace = THREE.SRGBColorSpace; const old = earth.material.map; earth.material.map = texture; earth.material.needsUpdate = true; if (old) old.dispose();
     $("sceneCoordinate").textContent = `${(files[layer] ?? files.blue).toUpperCase()} · EARTH-FIXED / TLE ESTIMATES`; invalidateScene();
-  }, undefined, () => { $("sceneCoordinate").textContent = "BASEMAP UNAVAILABLE · ORBIT DATA IS UNCHANGED"; });
+  }, undefined, () => { if (request === textureRequest) $("sceneCoordinate").textContent = "BASEMAP UNAVAILABLE · ORBIT DATA IS UNCHANGED"; });
 }
 function resizeScene() {
   if (!renderer || !camera) return;
@@ -375,6 +385,7 @@ function renderScene(time) {
     camera.position.lerp(point.clone().normalize().multiplyScalar(Math.max(2.75, point.length() + 1.25)), REDUCED_MOTION ? .08 : .035);
     sceneDirty = true; animate = true;
   }
+  if (selectedMarker?.children[0]) selectedMarker.children[0].quaternion.copy(camera.quaternion);
   positionTag();
   if ((sceneDirty || animate) && time - lastFrame >= (REDUCED_MOTION ? 1000 / 24 : 1000 / 30)) {
     renderer.render(scene, camera); sceneDirty = false; lastFrame = time;
@@ -631,6 +642,7 @@ async function propagateAll() {
     }
     if (cycle === propagationCycle) {
       lastPositionUpdate = now;
+      $("positionState").textContent = "Propagation ready";
       $("validPositions").textContent = `${valid.toLocaleString()}/${objects.length.toLocaleString()}`;
       $("positionUpdateTime").textContent = `${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(now)} UTC`;
       if (pointCloud) pointCloud.geometry.attributes.position.needsUpdate = true;

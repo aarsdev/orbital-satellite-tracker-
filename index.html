@@ -7,6 +7,7 @@
     <meta name="description" content="ORBITAL Intelligence — satellite tracking, orbital analysis and environmental monitoring from public scientific data." />
     <title>ORBITAL Intelligence — Space Domain Monitor</title>
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./workspace.css" />
     <script type="importmap">
       {
         "imports": {
@@ -23,16 +24,6 @@
         <span class="brand__mark" aria-hidden="true"><i></i></span>
         <span class="brand__word">ORBITAL<span>INTELLIGENCE</span></span>
       </a>
-      <div class="topbar__right">
-        <div class="system-state" aria-live="polite">
-          <span class="state-light" id="appStateLight"></span>
-          <span id="appState">INITIALIZING</span>
-        </div>
-        <span class="topbar__divider" aria-hidden="true"></span>
-        <time class="utc-clock" id="utcClock" aria-label="Current UTC time">UTC --:--:--</time>
-      </div>
-    </header>
-
     <nav class="primary-nav" aria-label="Primary areas" role="tablist">
       <button class="primary-nav__item is-active" id="tab-explore" type="button" role="tab" aria-selected="true" aria-controls="view-explore" data-view="explore">
         <span class="primary-nav__index">01</span><span>EXPLORE</span><span class="primary-nav__desc">Track objects</span>
@@ -43,17 +34,26 @@
       <button class="primary-nav__item" id="tab-analyze" type="button" role="tab" aria-selected="false" aria-controls="view-analyze" data-view="analyze" tabindex="-1">
         <span class="primary-nav__index">03</span><span>ANALYZE</span><span class="primary-nav__desc">Orbits & passes</span>
       </button>
-      <div class="primary-nav__spacer"></div>
-      <span class="primary-nav__class">PUBLIC-DATA / RESEARCH</span>
     </nav>
+      <div class="topbar__right">
+        <div class="system-state" aria-live="polite">
+          <span class="state-light" id="appStateLight"></span>
+          <span id="appState">INITIALIZING</span>
+        </div>
+        <span class="topbar__divider" aria-hidden="true"></span>
+        <time class="utc-clock" id="utcClock" aria-label="Current UTC time">UTC --:--:--</time>
+      </div>
+    </header>
+
+
 
     <main id="mainContent">
       <section class="view is-active" id="view-explore" role="tabpanel" aria-labelledby="tab-explore" tabindex="0">
         <header class="view-heading">
           <div>
-            <p class="eyebrow"><span class="eyebrow__rule"></span> SPACE DOMAIN / ORBITAL PICTURE</p>
-            <h1>Explore the orbital environment.</h1>
-            <p class="view-heading__copy">Propagated satellite positions from published two-line element sets. Every position is an estimate; data age and source availability stay visible.</p>
+            <p class="eyebrow"><span class="eyebrow__rule"></span> TRACKING WORKSPACE / 01</p>
+            <h1>Orbital picture</h1>
+            <p class="view-heading__copy">Explore satellite positions and orbital paths from published element sets. Positions are SGP4 estimates.</p>
           </div>
           <div class="heading-meta">
             <span class="heading-meta__label">CATALOG STATUS</span>
@@ -66,7 +66,7 @@
           <section class="panel globe-panel" aria-labelledby="globeHeading">
             <div class="panel-heading panel-heading--globe">
               <div>
-                <p class="panel-kicker">LIVE PROPAGATION / SGP4</p>
+                <p class="panel-kicker">3D VISUALIZATION / SGP4</p>
                 <h2 id="globeHeading">Earth & orbital tracks</h2>
               </div>
               <div class="panel-heading__right">
@@ -77,12 +77,8 @@
 
             <div class="globe-stage" id="globeStage">
               <canvas id="globe" aria-label="Interactive three-dimensional Earth showing propagated satellite positions"></canvas>
-              <div class="globe-overlay globe-overlay--metrics" aria-label="Orbit view status">
-                <div class="readout"><span class="readout__label">OBJECTS LOADED</span><strong id="totalObjects">Loading</strong></div>
-                <div class="readout"><span class="readout__label">VALID POSITIONS</span><strong id="validPositions">Waiting</strong></div>
-                <div class="readout"><span class="readout__label">SELECTED ALTITUDE</span><strong id="selectedAltitude">—</strong></div>
-                <div class="readout readout--wide"><span class="readout__label">LAST PROPAGATION</span><strong id="positionUpdateTime">Waiting for catalog</strong></div>
-              </div>
+              <button class="icon-button fullscreen-exit" id="exitCinema" type="button">EXIT FULL SCREEN</button>
+              <div class="scene-hud" aria-hidden="true"><span class="scene-hud__dot"></span> EARTH VIEW <span class="scene-hud__divider"></span> SGP4</div>
               <div class="globe-overlay globe-overlay--bottom">
                 <div class="scene-coordinate" id="sceneCoordinate">Initializing orbital scene…</div>
                 <div class="scene-legend" aria-label="Satellite category colors">
@@ -101,6 +97,12 @@
               </div>
             </div>
 
+              <div class="scene-readouts" aria-label="Orbit view status">
+                <div class="readout"><span class="readout__label">OBJECTS LOADED</span><strong id="totalObjects">Loading</strong></div>
+                <div class="readout"><span class="readout__label">VALID POSITIONS</span><strong id="validPositions">Waiting</strong></div>
+                <div class="readout"><span class="readout__label">SELECTED ALTITUDE</span><strong id="selectedAltitude">—</strong></div>
+                <div class="readout readout--wide"><span class="readout__label">LAST PROPAGATION</span><strong id="positionUpdateTime">Waiting for catalog</strong></div>
+              </div>
             <div class="globe-controls" aria-label="Globe controls">
               <label class="control-toggle"><input id="followSelected" type="checkbox" /><span>FOLLOW OBJECT</span></label>
               <label class="control-toggle"><input id="autoRotate" type="checkbox" /><span>AUTO ROTATE</span></label>
@@ -123,8 +125,8 @@
           <aside class="explore-rail" aria-label="Satellite catalog and selected object">
             <section class="panel catalog-panel" aria-labelledby="catalogHeading">
               <div class="panel-heading panel-heading--compact">
-                <div><p class="panel-kicker">CELESTRAK ELEMENT SNAPSHOTS</p><h2 id="catalogHeading">Object catalog</h2></div>
-                <div class="heading-actions"><button class="icon-button" id="importTle" type="button" title="Import a standard TLE or text file">IMPORT</button><input id="importFile" type="file" accept=".txt,.tle,.dat" hidden /><button class="icon-button" id="retryCatalog" type="button" aria-label="Retry element-set loading">RETRY</button><span class="count-badge" id="catalogCount">—</span></div>
+                <div><p class="panel-kicker">CELESTRAK / CATALOG</p><h2 id="catalogHeading">Object catalog</h2></div>
+                <span class="count-badge" id="catalogCount">—</span>
               </div>
               <div class="catalog-search">
                 <label class="visually-hidden" for="satelliteSearch">Search satellites by name, catalog number, category, or source</label>
@@ -138,6 +140,10 @@
                   <button type="button" class="filter-chip" data-filter="geostationary" aria-pressed="false">GEO</button>
                   <button type="button" class="filter-chip" data-filter="other" aria-pressed="false">OTHER</button>
                 </div>
+              </div>
+              <div class="catalog-tools">
+                <span class="catalog-tools__label">ELEMENT SETS</span>
+                <div class="heading-actions"><button class="icon-button" id="importTle" type="button" title="Import a standard TLE or text file">IMPORT</button><input id="importFile" type="file" accept=".txt,.tle,.dat" hidden /><button class="icon-button" id="retryCatalog" type="button" aria-label="Retry element-set loading">RETRY</button></div>
               </div>
               <div class="catalog-status" id="catalogStatus" role="status" aria-live="polite">Connecting to bundled element sets…</div>
               <div class="catalog-list" id="satelliteList" aria-label="Satellite search results" aria-live="polite">
@@ -180,13 +186,13 @@
           <div class="heading-meta"><span class="heading-meta__label">DATA POLICY</span><strong>Source time ≠ fetch time</strong><span class="muted">Cached values are labeled; missing data is never treated as zero.</span></div>
         </header>
 
-        <section class="panel source-panel" aria-labelledby="sourceHeading">
-          <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">UNIFIED PROVIDER HEALTH</p><h2 id="sourceHeading">Source status</h2></div><span class="source-summary" id="sourceSummary">Waiting for provider checks</span></div>
+        <details class="panel source-panel" aria-labelledby="sourceHeading">
+          <summary class="panel-heading panel-heading--compact"><div><p class="panel-kicker">UNIFIED PROVIDER HEALTH</p><h2 id="sourceHeading">Source status</h2></div><span class="source-summary" id="sourceSummary">Waiting for provider checks</span><span class="source-expand" aria-hidden="true">＋</span></summary>
           <div class="source-table" id="sourceTable" role="table" aria-label="External data source status">
             <div class="source-table__header" role="row"><span role="columnheader">PROVIDER / FEED</span><span role="columnheader">STATE</span><span role="columnheader">OBSERVATION / MODEL TIME</span><span role="columnheader">DETAIL</span></div>
             <div class="source-table__body" id="sourceRows"></div>
           </div>
-        </section>
+        </details>
 
         <div class="monitor-grid" id="monitorSections">
           <section class="panel monitor-card monitor-card--wide" id="panel-space" data-orderable>

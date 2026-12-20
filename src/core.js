@@ -7,6 +7,13 @@ function numericValue(value) {
   return Number.isFinite(number) ? number : Number.NaN;
 }
 
+// NOAA timestamps without an explicit offset are UTC.
+function utcTimestamp(value) {
+  if (typeof value !== "string") return value;
+  return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
+    ? value.replace(" ", "T") + "Z" : value;
+}
+
 function hasValidTleChecksum(line) {
   if (line.length < 69 || !/\d/.test(line[68])) return false;
   let sum = 0;
@@ -75,7 +82,7 @@ export function normalizeKp(payload) {
   if (rows.every((row) => row && typeof row === "object" && !Array.isArray(row))) {
     return rows
       .map((row) => ({
-        time: row.time_tag ?? row.time ?? row.timestamp,
+        time: utcTimestamp(row.time_tag ?? row.time ?? row.timestamp),
         value: numericValue(row.Kp ?? row.kp ?? row.planetary_k_index),
       }))
       .filter((row) => Number.isFinite(Date.parse(row.time)) && Number.isFinite(row.value) && row.value >= 0 && row.value <= 9)
@@ -92,7 +99,7 @@ export function normalizeKp(payload) {
   const dataRows = hasHeader ? rows.slice(1) : rows;
 
   return dataRows
-    .map((row) => ({ time: row[timeColumn], value: numericValue(row[valueColumn]) }))
+    .map((row) => ({ time: utcTimestamp(row[timeColumn]), value: numericValue(row[valueColumn]) }))
     .filter((row) => Number.isFinite(Date.parse(row.time)) && Number.isFinite(row.value) && row.value >= 0 && row.value <= 9)
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 }
@@ -112,7 +119,7 @@ export function normalizeSolarWind(payload) {
       const speed = numericValue(row.proton_speed ?? row.speed);
       const density = numericValue(row.proton_density ?? row.density);
       return {
-        time: row.time_tag ?? row.time ?? row.timestamp,
+        time: utcTimestamp(row.time_tag ?? row.time ?? row.timestamp),
         source: String(row.source ?? "NOAA SWPC"),
         speed: speed >= 0 ? speed : Number.NaN,
         density: density >= 0 ? density : Number.NaN,
@@ -129,7 +136,7 @@ export function normalizeFlares(payload) {
   const events = rows
     .filter((row) => row && typeof row === "object" && !Array.isArray(row))
     .map((row) => ({
-      time: row.max_time ?? row.time_tag ?? row.begin_time ?? row.start_time,
+      time: utcTimestamp(row.max_time ?? row.time_tag ?? row.begin_time ?? row.start_time),
       className: row.max_class ?? row.peak_class ?? row.current_class ?? row.begin_class ?? row.class_type ?? "",
       satellite: row.satellite == null ? "" : String(row.satellite),
     }))

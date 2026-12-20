@@ -12,7 +12,7 @@ Serve the repository root over HTTP (ES modules and local data files do not work
 python3 -m http.server 4173 --bind 0.0.0.0
 ```
 
-Open `http://localhost:4173`. Three.js and `satellite.js` are loaded from pinned jsDelivr module URLs; weather, air-quality, marine, NASA EONET, and USGS requests are made by the browser. Those features therefore need a working network connection and provider CORS access. The catalog and bundled snapshots remain available when individual provider requests fail, subject to the browser's local cache.
+Open `http://localhost:4173`. Earth basemaps are bundled locally from the three-globe example assets. Three.js and `satellite.js` are loaded from pinned jsDelivr module URLs; weather, air-quality, marine, NASA EONET, and USGS requests are made by the browser. Those features therefore need a working network connection and provider CORS access. The catalog and bundled snapshots remain available when individual provider requests fail, subject to the browser's local cache.
 
 ## Workflows
 
@@ -46,3 +46,5 @@ The test command runs the Node.js unit/contract tests and Python snapshot-valida
 ## Attribution
 
 Created by Aarush Balamurugan. Public-data sources are linked in the application's footer.
+
+Earth texture assets are from [three-globe example imagery](https://github.com/vasturiano/three-globe/tree/master/example/img).

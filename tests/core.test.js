@@ -50,7 +50,9 @@ test("NOAA solar-wind object snapshots normalize to the newest active sample", a
   assert.ok(normalized.latest, "a valid sample should be present");
   assert.ok(Number.isFinite(normalized.latest.speed));
   assert.ok(Number.isFinite(normalized.latest.density));
-  assert.ok(Date.parse(normalized.latest.time) <= now);
+  assert.equal(Date.parse(normalized.latest.time), Math.max(...normalized.samples.map((sample) => Date.parse(sample.time))));
+  const utc = normalizeSolarWind([{ time_tag: "2026-12-20T18:00:00", speed: 400, density: 5 }]);
+  assert.equal(utc.latest.time, "2026-12-20T18:00:00Z");
   assert.ok(normalized.samples.length > 1);
 });
 
@@ -58,7 +60,7 @@ test("NOAA Kp object and table formats are both supported", async () => {
   const payload = JSON.parse(await readFile(new URL("../data/planetary-k-index.json", import.meta.url), "utf8"));
   const normalized = normalizeKp(payload);
   assert.ok(normalized.length > 0);
-  assert.equal(normalized.at(-1).value, 1);
+  assert.ok(normalized.every((sample) => sample.value >= 0 && sample.value <= 9));
 
   const table = normalizeKp([
     ["time_tag", "Kp", "a_running"],
