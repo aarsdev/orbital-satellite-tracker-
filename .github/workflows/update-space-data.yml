@@ -1,5 +1,4 @@
-
-name: Update ORBITAL Space Data
+name: Update ORBITAL space-data snapshots
 
 on:
   schedule:
@@ -12,54 +11,68 @@ permissions:
 jobs:
   update-data:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Check out the publishing branch
         uses: actions/checkout@v4
 
-      - name: Download satellite and space weather data
+      - name: Download and validate public data
         shell: bash
         run: |
           set -euo pipefail
-
           mkdir -p data
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
 
-          # CelesTrak satellite data
-          for group in stations starlink gps-ops weather geo science; do
-            echo "Downloading ${group}..."
-
-            curl -fLsS --retry 3 \
+          # Do not replace a known-good snapshot with an HTTP error page or an empty feed.
+          for group in stations gps-ops weather geo science starlink; do
+            echo "Downloading CelesTrak ${group} element set..."
+            curl --fail --location --silent --show-error \
+              --retry 3 --retry-all-errors --retry-delay 2 \
+              --connect-timeout 20 --max-time 120 \
               "https://celestrak.org/NORAD/elements/gp.php?GROUP=${group}&FORMAT=tle" \
-              -o "data/${group}.tle"
+              --output "${workdir}/${group}.tle"
+            python3 scripts/validate_tle.py "${workdir}/${group}.tle"
+            mv "${workdir}/${group}.tle" "data/${group}.tle"
           done
 
-          # NOAA solar wind plasma (new 2026 endpoint)
-          curl -fLsS --retry 3 \
+          echo "Downloading NOAA real-time solar-wind snapshot..."
+          curl --fail --location --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 20 --max-time 120 \
             "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" \
-            -o data/solar-wind.json
+            --output "${workdir}/solar-wind.raw.json"
+          python3 scripts/compact_solar_wind.py "${workdir}/solar-wind.raw.json" "data/solar-wind.json"
 
-          # NOAA planetary K-index
-          curl -fLsS --retry 3 \
+          echo "Downloading NOAA planetary K-index snapshot..."
+          curl --fail --location --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 20 --max-time 120 \
             "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json" \
-            -o data/planetary-k-index.json
+            --output "${workdir}/planetary-k-index.json"
+          python3 scripts/validate_noaa_snapshot.py kp "${workdir}/planetary-k-index.json"
+          mv "${workdir}/planetary-k-index.json" "data/planetary-k-index.json"
 
-          # NOAA GOES X-ray flares
-          curl -fLsS --retry 3 \
+          echo "Downloading NOAA GOES X-ray flare snapshot..."
+          curl --fail --location --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 20 --max-time 120 \
             "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json" \
-            -o data/xray-flares.json
+            --output "${workdir}/xray-flares.json"
+          python3 scripts/validate_noaa_snapshot.py flares "${workdir}/xray-flares.json"
+          mv "${workdir}/xray-flares.json" "data/xray-flares.json"
 
-          echo "All data downloaded successfully."
+          python3 scripts/write_snapshot_metadata.py data
 
-      - name: Save updated data
+      - name: Commit changed snapshots
+        shell: bash
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git add data/
-
           if git diff --cached --quiet; then
-            echo "No data changes detected."
+            echo "No snapshot changes detected."
           else
-            git commit -m "Update satellite and space weather data"
+            git commit -m "Refresh validated space-data snapshots"
             git push
           fi
