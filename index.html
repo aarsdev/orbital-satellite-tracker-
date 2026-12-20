@@ -1,565 +1,303 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07111b" />
+    <meta name="description" content="ORBITAL Intelligence — satellite tracking, orbital analysis and environmental monitoring from public scientific data." />
+    <title>ORBITAL Intelligence — Space Domain Monitor</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+          "satellite.js": "https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#explore" aria-label="ORBITAL Intelligence home" data-go-view="explore">
+        <span class="brand__mark" aria-hidden="true"><i></i></span>
+        <span class="brand__word">ORBITAL<span>INTELLIGENCE</span></span>
+      </a>
+      <div class="topbar__right">
+        <div class="system-state" aria-live="polite">
+          <span class="state-light" id="appStateLight"></span>
+          <span id="appState">INITIALIZING</span>
+        </div>
+        <span class="topbar__divider" aria-hidden="true"></span>
+        <time class="utc-clock" id="utcClock" aria-label="Current UTC time">UTC --:--:--</time>
+      </div>
+    </header>
 
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ORBITAL — Global Space Intelligence</title>
-<style>
-:root{--bg:#070b14;--panel:#0d1422;--line:#20334d;--text:#eaf2ff;--muted:#8192aa;--cyan:#68e5ff;--green:#61efb0}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,Arial,sans-serif}
-button,input,select{font:inherit}button{cursor:pointer}a{color:var(--cyan);text-decoration:none}
-[hidden]{display:none!important}
-header{position:sticky;top:0;z-index:30;height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#080e19e6;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
-.brand{font-weight:800;letter-spacing:3px;color:var(--cyan)}.brand small{display:block;font:9px monospace;color:var(--muted);letter-spacing:2px}
-nav{display:flex;gap:16px;overflow:auto;white-space:nowrap;padding:0 24px;height:38px;align-items:center;background:#090f1b;border-bottom:1px solid var(--line);font:10px monospace;letter-spacing:1px}
-nav a{color:var(--muted)}nav a:hover{color:var(--cyan)}
-.mono,.live,.utc{font-family:ui-monospace,monospace;font-size:11px}.live{color:var(--green)}.utc{color:var(--muted);margin-left:14px}
-main{max-width:1500px;margin:auto;padding:20px 24px}
-h1{font-size:clamp(26px,3.6vw,44px);margin:4px 0;letter-spacing:-2px}.sub{color:var(--muted);max-width:720px;margin-bottom:16px}
-.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
-.card{padding:14px 16px;min-width:0}.lbl2{font:10px monospace;color:var(--muted);letter-spacing:1px}.val{font:600 24px ui-monospace,monospace;margin-top:6px}.val.sm{font-size:20px;color:var(--cyan);overflow-wrap:anywhere}.note{font-size:10px;color:var(--muted)}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
-.head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.title{font-weight:700;letter-spacing:1px;font-size:12px}
-.globe{position:relative;height:clamp(520px,80vh,820px);background:radial-gradient(ellipse at 50% 48%,#0e2640,#050d1b 55%,#02060d);overflow:hidden}
-#globe{width:100%;height:100%;display:block;cursor:grab}
-.hud{position:absolute;top:12px;left:12px;display:grid;grid-template-columns:repeat(2,auto);gap:8px;z-index:3;pointer-events:none}
-.hud .card{background:#07132299;backdrop-filter:blur(10px);padding:8px 12px;border-color:#2a4663}.hud .val{font-size:17px;margin-top:2px}
-#tip{position:absolute;display:none;z-index:6;pointer-events:none;max-width:260px;padding:8px 10px;background:#071321ee;border:1px solid #3a607d;border-radius:7px;font:10px/1.5 ui-monospace,monospace;box-shadow:0 8px 24px #0008}
-#tip b{display:block;color:#66e7ff;font:600 12px Inter,system-ui,sans-serif}
-.tag{position:absolute;pointer-events:none;font:10px ui-monospace,monospace;color:#fff;text-shadow:0 0 6px #000,0 0 3px #000;white-space:nowrap;display:none;z-index:4}
-.ctrls{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
-.chip{display:flex;align-items:center;gap:6px;background:#111c2b;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font:10px monospace;color:#b8c9dd}
-.btn,select{background:#111d2e;border:1px solid #293b53;color:#c7d8ee;padding:7px 11px;border-radius:6px;font-size:10px}.btn:hover{border-color:var(--cyan)}
-.side{display:flex;flex-direction:column}.search{padding:12px;border-bottom:1px solid var(--line)}
-.search input{width:100%;background:#080f1b;border:1px solid #26364c;padding:10px;color:#fff;border-radius:6px;outline:0}
-.filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.f{background:#111c2b;color:var(--muted);border:1px solid var(--line);padding:5px 8px;border-radius:5px;font-size:9px}.f.on{color:var(--cyan);border-color:#2b8196}
-.list{overflow:auto;max-height:220px;padding:4px 8px}
-.row{display:flex;align-items:center;gap:9px;padding:9px 6px;border-bottom:1px solid #1b293a;cursor:pointer;border-radius:6px}.row:hover,.row.sel{background:#162941}
-.dot{width:8px;height:8px;border-radius:50%;flex:none}.nm{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font:9px monospace;color:var(--muted)}
-.detail{border-top:1px solid var(--line);padding:14px;overflow:auto;max-height:420px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.grid2 label{display:block;font:9px monospace;color:var(--muted)}.grid2 b{font:500 12px monospace;overflow-wrap:anywhere}.grid2 .w{grid-column:1/-1}
-.sect{font:9px monospace;letter-spacing:1px;color:var(--cyan);margin:14px 0 2px;border-top:1px solid var(--line);padding-top:10px}
-.detail details{margin-top:10px;font:10px monospace;color:var(--muted)}
-.detail pre{margin:6px 0 0;padding:8px;background:#080f1b;border:1px solid var(--line);border-radius:6px;font:9px monospace;color:#b8c9dd;overflow:auto}
-.sec{margin-top:14px;overflow:hidden}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:14px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:0 14px 14px}
-.sec.shut>:not(.head){display:none!important}.sec>.head .tgl{margin-left:auto}
-.fc{padding:12px 8px;border:1px solid #20354e;border-radius:8px;background:#0d1a2a;text-align:center;font:10px monospace}.fc .i{font-size:22px;margin:6px 0}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px}.ev{padding:9px 10px;border:1px solid #20344a;border-radius:7px;background:#101f31;margin-top:8px}.ev b{display:block;font-size:11px}.ev small{font:9px monospace;color:var(--muted)}
-.clocks{display:grid;grid-template-columns:repeat(4,1fr)}.clock{padding:14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.clock .t{font:18px monospace;color:var(--cyan);margin-top:6px}
-#groundMap{display:block;width:100%;height:auto;background:#081321}
-.stat{padding:0 16px 12px;color:var(--muted);font:10px monospace}
-footer{color:var(--muted);font:10px/1.9 monospace;text-align:center;margin-top:28px}
-.fav{background:none;border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:3px 8px}.fav.on{color:#ffdf70;border-color:#806b32}
-.globe:fullscreen{width:100vw;height:100vh;max-height:none;border-radius:0}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}.globe{height:68vh}.g3,.g4{grid-template-columns:1fr 1fr}.clocks{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}.g5{grid-template-columns:repeat(3,1fr)}main{padding-bottom:90px}
- .side{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:72vh;overflow:auto;border-radius:16px 16px 0 0;transform:translateY(calc(100% - 54px));transition:transform .3s}.side.open{transform:none}.side .head{cursor:pointer}.detail{max-height:none}}
-@media(max-width:520px){.g3,.g4{grid-template-columns:1fr}.utc{display:none}main{padding:14px 14px 90px}.hud .val{font-size:14px}}
-</style></head><body>
-<header><div class="brand">ORBITAL<small>GLOBAL SPACE INTELLIGENCE</small></div><div><span class="live" id="liveLabel">INITIALIZING</span><span class="utc" id="utc"></span></div></header>
-<nav><a href="#earth">EARTH TRACKER</a><a href="#iss">ISS</a><a href="#space-wx">SPACE WEATHER</a><a href="#earth-wx">EARTH WEATHER</a><a href="#air">AIR QUALITY</a><a href="#ocean">OCEANS</a><a href="#events">EARTH EVENTS</a><a href="#ground">GROUND TRACK</a><a href="#favs">FAVORITES</a><a href="#clk">CLOCKS</a></nav>
-<main>
-<h1>Explore the world above us.</h1>
-<div class="sub">An independent space intelligence dashboard: satellites propagated with SGP4, space weather, Earth conditions and world clocks.</div>
-<section class="layout" id="earth">
-<div class="panel"><div class="head"><div class="title">EARTH / ORBITAL VIEW</div><div><button class="btn" id="reset">RESET VIEW</button> <button class="btn" id="spin">AUTO ROTATE: OFF</button> <button class="btn" id="cinema">CINEMA MODE</button></div></div>
-<div class="globe"><canvas id="globe"></canvas><div id="tip"></div><div class="tag" id="tagIss"></div><div class="tag" id="tagSel"></div>
-<div class="hud"><div class="card"><div class="lbl2">OBJECTS</div><div class="val" id="total">—</div></div><div class="card"><div class="lbl2">VALID POSITIONS</div><div class="val" id="valid">—</div></div><div class="card"><div class="lbl2">SELECTED ALT</div><div class="val" id="topAlt">—</div></div><div class="card"><div class="lbl2">LAST UPDATE</div><div class="val" id="updated">Waiting</div><div class="note" id="source">Connecting</div></div></div></div>
-<div class="ctrls">
-<label class="chip"><input type="checkbox" id="follow"> FOLLOW SELECTED</label>
-<label class="chip">EARTH LAYER <select id="layer"><option value="blue">BLUE MARBLE</option><option value="night">NIGHT LIGHTS</option><option value="topo">TOPOGRAPHY</option></select></label>
-<label class="chip"><input type="checkbox" id="showCities" checked> CITIES</label>
-<label class="chip"><input type="checkbox" id="showTrail" checked> ORBIT TRAIL</label>
-<label class="chip"><input type="checkbox" data-layer="station" checked> STATIONS</label>
-<label class="chip"><input type="checkbox" data-layer="starlink" checked> STARLINK</label>
-<label class="chip"><input type="checkbox" data-layer="gps" checked> GPS / GNSS</label>
-<label class="chip"><input type="checkbox" data-layer="weather" checked> WEATHER</label>
-<label class="chip"><input type="checkbox" data-layer="geo" checked> GEO</label>
-<label class="chip"><input type="checkbox" data-layer="other" checked> OTHER</label></div></div>
-<aside class="panel side" id="satellites">
-<div class="head" id="sheetHead"><div class="title">OBJECT CATALOG</div><label class="btn">＋ IMPORT TLE<input type="file" id="upload" accept=".txt,.tle,.dat" hidden></label></div>
-<div class="search"><input id="search" placeholder="Search name or NORAD ID..."><div class="filters"><button class="f on" data-f="all">ALL</button><button class="f" data-f="station">STATIONS</button><button class="f" data-f="starlink">STARLINK</button><button class="f" data-f="gps">GPS / GNSS</button><button class="f" data-f="weather">WEATHER</button><button class="f" data-f="geo">GEO</button><button class="f" data-f="other">OTHER</button></div></div>
-<div class="list" id="list"><div class="note" style="padding:20px;text-align:center">Loading orbital data…</div></div>
-<div class="detail" id="detail"><div class="note">Select an object to inspect it.</div></div></aside></section>
+    <nav class="primary-nav" aria-label="Primary areas" role="tablist">
+      <button class="primary-nav__item is-active" id="tab-explore" type="button" role="tab" aria-selected="true" aria-controls="view-explore" data-view="explore">
+        <span class="primary-nav__index">01</span><span>EXPLORE</span><span class="primary-nav__desc">Track objects</span>
+      </button>
+      <button class="primary-nav__item" id="tab-monitor" type="button" role="tab" aria-selected="false" aria-controls="view-monitor" data-view="monitor" tabindex="-1">
+        <span class="primary-nav__index">02</span><span>MONITOR</span><span class="primary-nav__desc">Space & Earth</span>
+      </button>
+      <button class="primary-nav__item" id="tab-analyze" type="button" role="tab" aria-selected="false" aria-controls="view-analyze" data-view="analyze" tabindex="-1">
+        <span class="primary-nav__index">03</span><span>ANALYZE</span><span class="primary-nav__desc">Orbits & passes</span>
+      </button>
+      <div class="primary-nav__spacer"></div>
+      <span class="primary-nav__class">PUBLIC-DATA / RESEARCH</span>
+    </nav>
 
-<section class="panel sec" id="iss"><div class="head"><div class="title">ISS MISSION PANEL</div><span class="mono" id="issStatus">SEARCHING CATALOG</span></div><div class="g3" id="issBox"></div></section>
+    <main id="mainContent">
+      <section class="view is-active" id="view-explore" role="tabpanel" aria-labelledby="tab-explore" tabindex="0">
+        <header class="view-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__rule"></span> SPACE DOMAIN / ORBITAL PICTURE</p>
+            <h1>Explore the orbital environment.</h1>
+            <p class="view-heading__copy">Propagated satellite positions from published two-line element sets. Every position is an estimate; data age and source availability stay visible.</p>
+          </div>
+          <div class="heading-meta">
+            <span class="heading-meta__label">CATALOG STATUS</span>
+            <strong id="catalogHeadline">Waiting for element sets</strong>
+            <span id="catalogFreshness" class="muted">No position has been computed yet.</span>
+          </div>
+        </header>
 
-<section class="panel sec" id="space-wx"><div class="head"><div class="title">SPACE WEATHER (NOAA SNAPSHOTS)</div><button class="btn" id="refreshWx">↻ REFRESH</button></div><div class="g4" id="spaceBox"></div><div class="stat" id="spaceNote"></div></section>
+        <div class="explore-layout">
+          <section class="panel globe-panel" aria-labelledby="globeHeading">
+            <div class="panel-heading panel-heading--globe">
+              <div>
+                <p class="panel-kicker">LIVE PROPAGATION / SGP4</p>
+                <h2 id="globeHeading">Earth & orbital tracks</h2>
+              </div>
+              <div class="panel-heading__right">
+                <span class="small-status"><i class="small-status__dot"></i><span id="positionState">Preparing catalog</span></span>
+                <button class="icon-button" id="resetView" type="button" title="Reset camera" aria-label="Reset camera">RESET</button>
+              </div>
+            </div>
 
-<section class="panel sec" id="earth-wx"><div class="head"><div class="title">EARTH WEATHER · OPEN-METEO</div><label class="chip">LOCATION <select id="city"></select></label></div><div class="stat" id="wxStatus">Connecting…</div><div class="g4" id="wxBox"></div><div class="g5" id="fcBox"></div></section>
+            <div class="globe-stage" id="globeStage">
+              <canvas id="globe" aria-label="Interactive three-dimensional Earth showing propagated satellite positions"></canvas>
+              <div class="globe-overlay globe-overlay--metrics" aria-label="Orbit view status">
+                <div class="readout"><span class="readout__label">OBJECTS LOADED</span><strong id="totalObjects">Loading</strong></div>
+                <div class="readout"><span class="readout__label">VALID POSITIONS</span><strong id="validPositions">Waiting</strong></div>
+                <div class="readout"><span class="readout__label">SELECTED ALTITUDE</span><strong id="selectedAltitude">—</strong></div>
+                <div class="readout readout--wide"><span class="readout__label">LAST PROPAGATION</span><strong id="positionUpdateTime">Waiting for catalog</strong></div>
+              </div>
+              <div class="globe-overlay globe-overlay--bottom">
+                <div class="scene-coordinate" id="sceneCoordinate">Initializing orbital scene…</div>
+                <div class="scene-legend" aria-label="Satellite category colors">
+                  <span><i class="legend-dot legend-dot--station"></i>Stations</span>
+                  <span><i class="legend-dot legend-dot--navigation"></i>Navigation</span>
+                  <span><i class="legend-dot legend-dot--starlink"></i>Starlink</span>
+                  <span><i class="legend-dot legend-dot--weather"></i>Weather</span>
+                  <span><i class="legend-dot legend-dot--geo"></i>GEO</span>
+                </div>
+              </div>
+              <div class="satellite-tag" id="selectedTag" hidden></div>
+              <div class="hover-tip" id="hoverTip" role="tooltip" hidden></div>
+              <div class="globe-fallback" id="globeFallback" hidden>
+                <strong>3D view unavailable</strong>
+                <span>The catalog and analysis tools remain available. Check WebGL support or reload the basemap.</span>
+              </div>
+            </div>
 
-<section class="panel sec" id="air"><div class="head"><div class="title">AIR QUALITY · MODELLED (CAMS)</div></div><div class="stat" id="airStatus">Waiting…</div><div class="g4" id="airBox"></div><div class="stat">Gridded model estimates for the selected city, not readings from a local monitor.</div></section>
+            <div class="globe-controls" aria-label="Globe controls">
+              <label class="control-toggle"><input id="followSelected" type="checkbox" /><span>FOLLOW OBJECT</span></label>
+              <label class="control-toggle"><input id="autoRotate" type="checkbox" /><span>AUTO ROTATE</span></label>
+              <label class="select-control"><span>BASEMAP</span><select id="earthLayer" aria-label="Earth basemap"><option value="blue">Blue Marble</option><option value="night">Night lights</option><option value="topo">Topography</option></select></label>
+              <label class="control-toggle"><input id="showCities" type="checkbox" checked /><span>CITY LABELS</span></label>
+              <label class="control-toggle"><input id="showTrail" type="checkbox" checked /><span>SELECTED TRACK</span></label>
+              <button class="text-button" id="cinemaMode" type="button">FULL SCREEN</button>
+            </div>
+            <div class="category-controls" aria-label="Visible satellite categories">
+              <span class="category-controls__label">DISPLAY</span>
+              <label><input type="checkbox" data-category-toggle="station" checked /><span>Stations</span></label>
+              <label><input type="checkbox" data-category-toggle="starlink" checked /><span>Starlink</span></label>
+              <label><input type="checkbox" data-category-toggle="navigation" checked /><span>Navigation</span></label>
+              <label><input type="checkbox" data-category-toggle="weather" checked /><span>Weather</span></label>
+              <label><input type="checkbox" data-category-toggle="geostationary" checked /><span>GEO</span></label>
+              <label><input type="checkbox" data-category-toggle="other" checked /><span>Other</span></label>
+            </div>
+          </section>
 
-<section class="panel sec" id="ocean"><div class="head"><div class="title">OCEAN OBSERVATORY · MARINE MODEL</div><label class="chip">REGION <select id="region"><option value="atlantic">NORTH ATLANTIC</option><option value="pacific">CENTRAL PACIFIC</option><option value="indian">INDIAN OCEAN</option><option value="southern">SOUTHERN OCEAN</option></select></label></div><div class="stat" id="oceanStatus">Waiting…</div><div class="g4" id="oceanBox"></div></section>
+          <aside class="explore-rail" aria-label="Satellite catalog and selected object">
+            <section class="panel catalog-panel" aria-labelledby="catalogHeading">
+              <div class="panel-heading panel-heading--compact">
+                <div><p class="panel-kicker">CELESTRAK ELEMENT SNAPSHOTS</p><h2 id="catalogHeading">Object catalog</h2></div>
+                <div class="heading-actions"><button class="icon-button" id="importTle" type="button" title="Import a standard TLE or text file">IMPORT</button><input id="importFile" type="file" accept=".txt,.tle,.dat" hidden /><button class="icon-button" id="retryCatalog" type="button" aria-label="Retry element-set loading">RETRY</button><span class="count-badge" id="catalogCount">—</span></div>
+              </div>
+              <div class="catalog-search">
+                <label class="visually-hidden" for="satelliteSearch">Search satellites by name, catalog number, category, or source</label>
+                <div class="search-field"><span aria-hidden="true">⌕</span><input id="satelliteSearch" type="search" placeholder="Name, NORAD ID, category…" autocomplete="off" /><button id="clearSearch" type="button" aria-label="Clear search" hidden>×</button></div>
+                <div class="filter-row" role="group" aria-label="Filter satellites by category">
+                  <button type="button" class="filter-chip is-active" data-filter="all" aria-pressed="true">ALL</button>
+                  <button type="button" class="filter-chip" data-filter="station" aria-pressed="false">STATIONS</button>
+                  <button type="button" class="filter-chip" data-filter="starlink" aria-pressed="false">STARLINK</button>
+                  <button type="button" class="filter-chip" data-filter="navigation" aria-pressed="false">GNSS</button>
+                  <button type="button" class="filter-chip" data-filter="weather" aria-pressed="false">WEATHER</button>
+                  <button type="button" class="filter-chip" data-filter="geostationary" aria-pressed="false">GEO</button>
+                  <button type="button" class="filter-chip" data-filter="other" aria-pressed="false">OTHER</button>
+                </div>
+              </div>
+              <div class="catalog-status" id="catalogStatus" role="status" aria-live="polite">Connecting to bundled element sets…</div>
+              <div class="catalog-list" id="satelliteList" aria-label="Satellite search results" aria-live="polite">
+                <div class="loading-row"><span class="spinner" aria-hidden="true"></span><span>Reading published element sets</span></div>
+              </div>
+              <div class="catalog-footer"><span id="catalogFootnote">Names and orbital elements are supplied by the element source.</span><button id="loadMore" class="text-button" type="button" hidden>LOAD MORE</button></div>
+            </section>
 
-<section class="panel sec" id="events"><div class="head"><div class="title">EARTH EVENTS · NASA EONET + USGS</div><button class="btn" id="refreshEv">↻ REFRESH</button></div>
-<div class="g3"><div class="card"><div class="lbl2">OPEN EONET EVENTS</div><div class="val" id="eonetN">—</div></div><div class="card"><div class="lbl2">EARTHQUAKES / 24H</div><div class="val" id="quakeN">—</div></div><div class="card"><div class="lbl2">LARGEST MAGNITUDE</div><div class="val" id="quakeMax">—</div></div></div>
-<div class="cols"><div><div class="title">NASA ENVIRONMENTAL EVENTS</div><div id="eonetList"></div></div><div><div class="title">RECENT EARTHQUAKES</div><div id="quakeList"></div></div></div></section>
+            <section class="panel profile-panel" aria-labelledby="profileHeading">
+              <div class="panel-heading panel-heading--compact">
+                <div><p class="panel-kicker">SELECTED OBJECT / ELEMENT PROFILE</p><h2 id="profileHeading">Satellite profile</h2></div>
+                <button class="star-button" id="favoriteButton" type="button" aria-label="Add selected satellite to favorites" title="Save to favorites" disabled>☆</button>
+              </div>
+              <div id="profileBody" class="profile-body"><div class="empty-state"><span class="empty-state__mark">01</span><p>Select an object from the catalog or globe to inspect its orbit.</p></div></div>
+              <div class="profile-actions">
+                <button class="button button--quiet" id="compareButton" type="button" disabled>ADD TO COMPARISON</button>
+                <button class="button button--quiet" id="showInAnalysis" type="button" disabled>OPEN ANALYSIS</button>
+              </div>
+              <div class="favorites-strip" id="favoritesStrip" hidden></div>
+            </section>
+          </aside>
+        </div>
 
-<section class="panel sec" id="ground"><div class="head"><div class="title">GROUND-TRACK MAP</div><span class="mono" id="gtName">NO OBJECT SELECTED</span></div><canvas id="groundMap" width="1200" height="500"></canvas></section>
-<section class="panel sec" id="favs"><div class="head"><div class="title">MY FAVORITES</div><span class="mono">SAVED IN THIS BROWSER</span></div><div class="g3" id="favList"></div></section>
-<section class="panel sec" id="clk"><div class="head"><div class="title">WORLD CLOCKS</div></div><div class="clocks" id="clocks"></div></section>
-<footer>DATA: CELESTRAK · MODEL: SGP4 · SPACE WEATHER: NOAA SWPC<br>EARTH: <a href="https://open-meteo.com/" target="_blank" rel="noopener">OPEN-METEO</a> · EVENTS: <a href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EONET</a> · <a href="https://earthquake.usgs.gov/" target="_blank" rel="noopener">USGS</a><br>POSITIONS ARE PROPAGATED ESTIMATES. NOT FOR NAVIGATION OR COLLISION AVOIDANCE. NOT AFFILIATED WITH NASA, NOAA OR CELESTRAK<br>MADE BY AARUSH BALAMURUGAN</footer>
-</main>
+        <section class="panel iss-panel" aria-labelledby="issHeading">
+          <div class="panel-heading panel-heading--compact">
+            <div><p class="panel-kicker">HUMAN SPACEFLIGHT / CELESTRAK STATIONS SET</p><h2 id="issHeading">International Space Station</h2></div>
+            <span class="status-label" id="issStatus">WAITING FOR TLE</span>
+          </div>
+          <div id="issMetrics" class="iss-metrics"><div class="empty-line">ISS telemetry will populate when a valid station element set is available.</div></div>
+        </section>
+      </section>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","satellite.js":"https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/+esm"}}</script>
-<script type="module">
- import * as THREE from "three";
-import {OrbitControls} from "three/addons/controls/OrbitControls.js";
-import * as sat from "satellite.js";
+      <section class="view" id="view-monitor" role="tabpanel" aria-labelledby="tab-monitor" tabindex="0" hidden>
+        <header class="view-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__rule"></span> ENVIRONMENT / PUBLIC PROVIDERS</p>
+            <h1>Monitor space and Earth systems.</h1>
+            <p class="view-heading__copy">Provider timestamps, model times, delays and failures are reported separately. Model guidance is not a substitute for official alerts or local sensors.</p>
+          </div>
+          <div class="heading-meta"><span class="heading-meta__label">DATA POLICY</span><strong>Source time ≠ fetch time</strong><span class="muted">Cached values are labeled; missing data is never treated as zero.</span></div>
+        </header>
 
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const COL={station:0x51d9f4,starlink:0xffdf70,gps:0xa991ff,weather:0x50e3a4,geo:0xffb66d,other:0x83a4c9};
-const hex=c=>"#"+c.toString(16).padStart(6,"0");
-/* many more satellite groups. Order matters: the first group that lists a satellite decides its colour */
-const GROUPS=["stations","gps-ops","weather","geo","starlink","visual","noaa","goes","resource","intelsat","ses","iridium-NEXT","oneweb","orbcomm","globalstar","galileo","beidou","glo-ops","science","engineering","military","amateur","cubesat","active"];
-const MAXP=20000;
-const CITIES=[["NEW YORK","America/New_York",40.71,-74.01],["LOS ANGELES","America/Los_Angeles",34.05,-118.24],["TORONTO","America/Toronto",43.65,-79.38],["MEXICO CITY","America/Mexico_City",19.43,-99.13],["SAO PAULO","America/Sao_Paulo",-23.55,-46.63],["LONDON","Europe/London",51.51,-.13],["PARIS","Europe/Paris",48.86,2.35],["BERLIN","Europe/Berlin",52.52,13.4],["CAIRO","Africa/Cairo",30.04,31.24],["DUBAI","Asia/Dubai",25.2,55.27],["DELHI","Asia/Kolkata",28.61,77.21],["MUMBAI","Asia/Kolkata",19.08,72.88],["SINGAPORE","Asia/Singapore",1.35,103.82],["BEIJING","Asia/Shanghai",39.9,116.41],["TOKYO","Asia/Tokyo",35.68,139.65],["SYDNEY","Australia/Sydney",-33.87,151.21]];
-const REGIONS={atlantic:[40,-45],pacific:[5,-150],indian:[-20,80],southern:[-55,0]};
-const RE=6371;
+        <section class="panel source-panel" aria-labelledby="sourceHeading">
+          <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">UNIFIED PROVIDER HEALTH</p><h2 id="sourceHeading">Source status</h2></div><span class="source-summary" id="sourceSummary">Waiting for provider checks</span></div>
+          <div class="source-table" id="sourceTable" role="table" aria-label="External data source status">
+            <div class="source-table__header" role="row"><span role="columnheader">PROVIDER / FEED</span><span role="columnheader">STATE</span><span role="columnheader">OBSERVATION / MODEL TIME</span><span role="columnheader">DETAIL</span></div>
+            <div class="source-table__body" id="sourceRows"></div>
+          </div>
+        </section>
 
-let objs=[],byId=new Map(),sel=null,issObj=null,filter="all",limit=200,hidden=new Set(),spin=false,trail=null,showTrail=true,favs=new Set(),flyUntil=0,intro=true;
-try{favs=new Set(JSON.parse(localStorage.getItem("orbitalFavorites")||"[]"))}catch{}
+        <div class="monitor-grid" id="monitorSections">
+          <section class="panel monitor-card monitor-card--wide" id="panel-space" data-orderable>
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">NOAA SPACE WEATHER PREDICTION CENTER / SNAPSHOTS</p><h2>Solar wind & geomagnetic activity</h2></div><div class="heading-actions"><span class="status-label" id="spaceStatus">NOT REQUESTED</span><button class="icon-button" id="refreshSpace" type="button" aria-label="Retry NOAA snapshots">RETRY</button></div></div>
+            <div class="telemetry-grid" id="spaceMetrics"><div class="empty-line">NOAA snapshots are being checked independently.</div></div>
+            <div class="chart-wrap chart-wrap--short"><canvas id="solarChart" aria-label="Recent solar wind speed samples from the NOAA snapshot"></canvas><div class="chart-axis"><span id="solarChartStart">—</span><span>PROTON SPEED / KM·S⁻¹</span><span id="solarChartEnd">—</span></div></div>
+            <p class="data-note" id="spaceNote">Scheduled NOAA snapshots are delayed by design. The observation timestamp is shown with each feed.</p>
+          </section>
 
-const idOf=o=>o.l1.slice(2,7).trim();
-function cat(n,g){n=n.toUpperCase();
- if(g==="stations"||/\bISS\b|ZARYA|TIANGONG/.test(n))return"station";
- if(g==="starlink"||n.includes("STARLINK"))return"starlink";
- if(["gps-ops","galileo","beidou","glo-ops"].includes(g)||/GPS|NAVSTAR|GALILEO|BEIDOU|GLONASS/.test(n))return"gps";
- if(["weather","noaa","goes"].includes(g)||/NOAA|GOES|METEOR|WEATHER/.test(n))return"weather";
- return["geo","intelsat","ses"].includes(g)?"geo":"other"}
-function ll2v(lat,lon,r){const a=lat*Math.PI/180,b=lon*Math.PI/180;return new THREE.Vector3(r*Math.cos(a)*Math.cos(b),r*Math.sin(a),-r*Math.cos(a)*Math.sin(b))}
-const rad=alt=>1.055+.34*Math.sqrt(Math.min(Math.max(0,alt),40000)/40000);
+          <section class="panel monitor-card" id="panel-weather" data-orderable>
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">OPEN-METEO / NUMERICAL WEATHER GUIDANCE</p><h2>Earth weather</h2></div><div class="heading-actions"><span class="status-label" id="weatherStatusLabel">NOT REQUESTED</span><button class="icon-button" id="refreshWeather" type="button" aria-label="Refresh weather">RETRY</button></div></div>
+            <div class="section-tools"><label class="select-control"><span>LOCATION</span><select id="weatherCity" aria-label="Weather location"></select></label><span class="small-status" id="weatherStatus" role="status" aria-live="polite">Waiting for provider check.</span></div>
+            <div class="telemetry-grid telemetry-grid--weather" id="weatherMetrics"><div class="empty-line">Weather model guidance has not been requested yet.</div></div>
+            <div class="forecast-grid" id="forecastGrid" aria-label="Five-day model guidance"></div>
+            <p class="data-note">Forecast and current conditions are model output, not an official warning service or station observation.</p>
+          </section>
 
-/* ---------- scene ---------- */
-const canvas=$("globe"),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,1000);
-camera.position.set(0,.5,8);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-const controls=new OrbitControls(camera,canvas);
-controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=1.35;controls.maxDistance=14;
-scene.add(new THREE.AmbientLight(0x8299c0,1.8));
-const sunLight=new THREE.DirectionalLight(0xffffff,2.7);sunLight.position.set(5,3,5);scene.add(sunLight);
-const loader=new THREE.TextureLoader(),IMG="https://unpkg.com/three-globe/example/img/";
-const earthTexture=loader.load(IMG+"earth-blue-marble.jpg",t=>t.colorSpace=THREE.SRGBColorSpace);
-const earth=new THREE.Mesh(new THREE.SphereGeometry(1,96,96),new THREE.MeshStandardMaterial({map:earthTexture,roughness:1,metalness:0}));
-scene.add(earth);
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.025,64,64),new THREE.MeshBasicMaterial({color:0x329cff,transparent:true,opacity:.10,side:THREE.BackSide})));
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.045,64,64),new THREE.MeshBasicMaterial({color:0x2c9dff,transparent:true,opacity:.075,blending:THREE.AdditiveBlending,side:THREE.FrontSide,depthWrite:false})));
-const decor=new THREE.Group();scene.add(decor);
-[{r:1.28,i:.34,c:0x36d8ff,o:.34},{r:1.52,i:-.62,c:0x6a8cff,o:.23},{r:1.82,i:1.02,c:0x38bca9,o:.17}].forEach((l,k)=>{
- const p=[];for(let j=0;j<=240;j++){const a=j/240*Math.PI*2;p.push(new THREE.Vector3(l.r*Math.cos(a),l.r*.16*Math.sin(a),l.r*Math.sin(a)))}
- const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:l.c,transparent:true,opacity:l.o,depthWrite:false}));
- line.rotation.x=l.i;line.rotation.y=k*.42;decor.add(line)});
-{const s=[];for(let i=0;i<1800;i++){const t=Math.random()*6.283,p=Math.acos(2*Math.random()-1);s.push(35*Math.sin(p)*Math.cos(t),35*Math.cos(p),35*Math.sin(p)*Math.sin(t))}
- const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(s,3));
- scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xa8c7ed,size:.045})))}
-/* city dots with always-visible names */
-const cityGroup=new THREE.Group();scene.add(cityGroup);
-for(const[n,,lat,lon]of CITIES){
- const m=new THREE.Mesh(new THREE.SphereGeometry(.012,12,12),new THREE.MeshBasicMaterial({color:0x51d9f4}));
- m.userData.city=n;m.position.copy(ll2v(lat,lon,1.012));cityGroup.add(m);
- const lc=document.createElement("canvas");lc.width=512;lc.height=96;
- const lx=lc.getContext("2d");lx.font="bold 38px Arial";lx.fillStyle="#b9f2ff";lx.shadowColor="#000";lx.shadowBlur=8;lx.fillText(n,12,58);
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(lc),transparent:true,depthTest:true}));
- s.position.copy(ll2v(lat,lon,1.045));s.scale.set(.24,.045,1);s.userData.city=n;cityGroup.add(s)}
-/* satellites: bigger solid dots in category colours, all in one Points object */
-const gc=document.createElement("canvas");gc.width=gc.height=64;
-{const x=gc.getContext("2d");x.fillStyle="#fff";x.beginPath();x.arc(32,32,28,0,7);x.fill()}
-const pos=new Float32Array(MAXP*3),colr=new Float32Array(MAXP*3);
-const geo=new THREE.BufferGeometry();
-geo.setAttribute("position",new THREE.BufferAttribute(pos,3));geo.setAttribute("color",new THREE.BufferAttribute(colr,3));geo.setDrawRange(0,0);
-const pts=new THREE.Points(geo,new THREE.PointsMaterial({size:.03,map:new THREE.CanvasTexture(gc),vertexColors:true,transparent:true,alphaTest:.5,depthWrite:false}));
-pts.frustumCulled=false;scene.add(pts);
-const marker=new THREE.Mesh(new THREE.RingGeometry(.04,.05,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
-marker.visible=false;scene.add(marker);
+          <section class="panel monitor-card" id="panel-air" data-orderable>
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">OPEN-METEO / CAMS ATMOSPHERIC MODEL</p><h2>Air quality</h2></div><div class="heading-actions"><span class="status-label" id="airStatusLabel">NOT REQUESTED</span><button class="icon-button" id="refreshAir" type="button" aria-label="Refresh air-quality model">RETRY</button></div></div>
+            <div class="section-tools"><span class="small-status" id="airStatus" role="status" aria-live="polite">Waiting for provider check.</span><span class="model-badge">MODELLED GRID POINT</span></div>
+            <div class="telemetry-grid telemetry-grid--air" id="airMetrics"><div class="empty-line">No air-quality result loaded.</div></div>
+            <p class="data-note">CAMS gridded estimates are not readings from a local regulatory monitor.</p>
+          </section>
 
-function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-addEventListener("resize",resize);resize();
-function place(el,o){
- if(!o||!o.p||hidden.has(o.cat)){el.style.display="none";return}
- const v=ll2v(o.p.lat,o.p.lon,rad(o.p.alt));
- if(v.dot(camera.position)<1){el.style.display="none";return}
- const s=v.clone().project(camera);
- el.style.display="block";el.textContent=o.name;
- el.style.left=((s.x+1)/2*canvas.clientWidth+12)+"px";el.style.top=((1-s.y)/2*canvas.clientHeight-6)+"px";
-}
-(function loop(){
- requestAnimationFrame(loop);
- const now=performance.now();
- if(intro){const L=camera.position.length();camera.position.setLength(L+(3.5-L)*.04);if(L-3.5<.02){intro=false;controls.saveState()}}
- else if(sel?.p&&($("follow").checked||now<flyUntil)){
-  const L=camera.position.length(),goal=Math.min(L,2.6),t=ll2v(sel.p.lat,sel.p.lon,1).normalize();
-  camera.position.lerp(t.multiplyScalar(L),.07).setLength(L+(goal-L)*.05);
- }
- controls.autoRotate=spin&&!intro;controls.update();
- decor.rotation.y+=.00018;
- if(marker.visible)marker.lookAt(camera.position);
- place($("tagSel"),sel);place($("tagIss"),issObj&&issObj!==sel?issObj:null);
- renderer.render(scene,camera);
-})();
+          <section class="panel monitor-card" id="panel-ocean" data-orderable>
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">OPEN-METEO MARINE / POINT SAMPLE</p><h2>Ocean conditions</h2></div><div class="heading-actions"><span class="status-label" id="oceanStatusLabel">NOT REQUESTED</span><button class="icon-button" id="refreshOcean" type="button" aria-label="Refresh marine model">RETRY</button></div></div>
+            <div class="section-tools"><label class="select-control"><span>REFERENCE REGION</span><select id="oceanRegion"><option value="atlantic">North Atlantic</option><option value="pacific">Central Pacific</option><option value="indian">Indian Ocean</option><option value="southern">Southern Ocean</option></select></label><span class="small-status" id="oceanStatus" role="status" aria-live="polite">Waiting for provider check.</span></div>
+            <div class="telemetry-grid telemetry-grid--air" id="oceanMetrics"><div class="empty-line">No marine model result loaded.</div></div>
+            <p class="data-note">A single model point is not a basin-wide average or a measured ocean buoy.</p>
+          </section>
 
-/* ---------- orbit maths ---------- */
-function parseTLE(text){
- const L=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean),out=[];
- for(let i=0;i<L.length;i++){
-  if(L[i].startsWith("1 ")&&L[i+1]?.startsWith("2 ")){
-   const l1=L[i],l2=L[i+1],prev=L[i-1];
-   const name=i>0&&!/^[12] /.test(prev)?prev:"NORAD "+l1.slice(2,7).trim();
-   try{const satrec=sat.twoline2satrec(l1,l2);if(satrec.error===0)out.push({name,l1,l2,satrec})}catch{}
-   i++;
-  }
- }
- return out;
-}
-function posOf(o,date=new Date()){
- try{
-  const pv=sat.propagate(o.satrec,date);
-  if(!pv?.position||typeof pv.position==="boolean")return null;
-  const g=sat.eciToGeodetic(pv.position,sat.gstime(date));
-  const p={lat:sat.degreesLat(g.latitude),lon:sat.degreesLong(g.longitude),alt:g.height,vel:Math.hypot(pv.velocity.x,pv.velocity.y,pv.velocity.z)};
-  return Object.values(p).every(Number.isFinite)?p:null;
- }catch{return null}
-}
-function metrics(o){
- const r=o.satrec,n=r.no_kozai,e=r.ecco;
- if(!(n>0))return{};
- const semi=Math.cbrt(398600.4418/((n/60)**2));
- return{inc:r.inclo*180/Math.PI,ecc:e,period:2*Math.PI/n,perigee:semi*(1-e)-6371,apogee:semi*(1+e)-6371};
-}
-function sunDir(d=new Date()){const n=(d-Date.UTC(d.getUTCFullYear(),0,0))/864e5,decl=-23.44*Math.cos(2*Math.PI*(n+10)/365),h=d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600;return ll2v(decl,(12-h)*15,1)}
-function sunlit(p){const v=ll2v(p.lat,p.lon,(RE+p.alt)/RE),s=sunDir(),d=v.dot(s);if(d>=0)return true;return v.clone().sub(s.multiplyScalar(d)).length()>1}
+          <section class="panel monitor-card monitor-card--wide" id="panel-events" data-orderable>
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">NASA EONET / USGS EARTHQUAKE FEED</p><h2>Environmental events</h2></div><div class="heading-actions"><span class="status-label" id="eventsStatus">NOT REQUESTED</span><button class="icon-button" id="refreshEvents" type="button" aria-label="Refresh environmental events">RETRY</button></div></div>
+            <div class="event-summary" id="eventMetrics"><div class="empty-line">NASA and USGS feeds have not been requested yet.</div></div>
+            <div class="event-columns">
+              <section class="event-list-panel" aria-labelledby="eonetHeading"><div class="list-heading"><h3 id="eonetHeading">NASA environmental events</h3><span id="eonetMeta" class="muted">—</span></div><div class="event-list" id="eonetList"></div></section>
+              <section class="event-list-panel" aria-labelledby="quakeHeading"><div class="list-heading"><h3 id="quakeHeading">Recent earthquakes / 24 h</h3><span id="quakeMeta" class="muted">—</span></div><div class="event-list" id="quakeList"></div></section>
+            </div>
+            <p class="data-note">Counts and lists reflect the returned provider window. An unavailable feed is distinct from a successful response with no results.</p>
+          </section>
 
-/* ---------- picking + hover tooltip (ignores anything behind Earth) ---------- */
-const rc=new THREE.Raycaster();rc.params.Points.threshold=.035;
-const tip=$("tip");let down=null;
-function ndc(e){const r=canvas.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);return r}
-function satAt(){
- const eh=rc.intersectObject(earth)[0],lim=eh?eh.distance:Infinity;
- const h=rc.intersectObject(pts).find(h=>{const o=objs[h.index];return o&&o.p&&!hidden.has(o.cat)&&h.distance<lim});
- return{h,lim};
-}
-canvas.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY};flyUntil=0});
-canvas.addEventListener("pointerup",e=>{
- if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5){down=null;return}
- down=null;ndc(e);const{h}=satAt();if(h)select(objs[h.index]);
-});
-canvas.addEventListener("pointermove",e=>{
- if(e.buttons){tip.style.display="none";return}
- const r=ndc(e),{h,lim}=satAt();let html=null;
- if(h){const o=objs[h.index];html=`<b>${esc(o.name)}</b>NORAD ${idOf(o)} · ${o.cat.toUpperCase()}<br>${Math.round(o.p.alt).toLocaleString()} km · ${o.p.vel.toFixed(2)} km/s<br>${(o.satrec.inclo*180/Math.PI).toFixed(1)}° inclination · ${Math.round(metrics(o).period||0)} min orbit<br>${sunlit(o.p)?"☀ in sunlight":"☾ in Earth’s shadow"}`}
- else if(cityGroup.visible){const c=rc.intersectObjects(cityGroup.children)[0];if(c&&c.distance<lim)html=`<b>${c.object.userData.city}</b>City marker`}
- if(!html){tip.style.display="none";canvas.style.cursor="grab";return}
- tip.innerHTML=html;tip.style.display="block";canvas.style.cursor="pointer";
- tip.style.left=Math.max(8,Math.min(e.clientX-r.left+14,r.width-270))+"px";
- tip.style.top=Math.max(8,Math.min(e.clientY-r.top+14,r.height-90))+"px";
-});
-canvas.addEventListener("pointerleave",()=>tip.style.display="none");
+          <section class="panel monitor-card monitor-card--wide" id="panel-clocks" data-orderable>
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">REFERENCE / WORLD TIME</p><h2>Mission clocks</h2></div><span class="status-label">LOCAL BROWSER CLOCK</span></div>
+            <div class="clock-grid" id="worldClocks"></div>
+          </section>
+        </div>
+        <div class="layout-hint"><span>SECTION ORDER</span><button id="toggleArrange" class="text-button" type="button" aria-pressed="false">ENABLE ARRANGEMENT</button><span>Use the arrows to reorder sections. Layout is saved in this browser.</span></div>
+      </section>
 
-/* ---------- satellite data ---------- */
-function addObjs(recs,source){
- let added=0;
- for(const r of recs){
-  const id=idOf(r),old=byId.get(id);
-  if(old){old.satrec=r.satrec;old.l1=r.l1;old.l2=r.l2;continue}
-  if(objs.length>=MAXP)break;
-  r.cat=cat(r.name,source);r.source=source;r.i=objs.length;
-  new THREE.Color(COL[r.cat]).toArray(colr,r.i*3);
-  objs.push(r);byId.set(id,r);added++;
- }
- geo.setDrawRange(0,objs.length);geo.attributes.color.needsUpdate=true;
- return added;
-}
-async function getTLE(g){
- try{const r=await fetch(`./data/${g}.tle`);if(r.ok){const t=await r.text();if(t.trim()&&!/^\s*</.test(t))return t}}catch{}
- if(g==="active"||g==="starlink")return null;
- const k="tle_"+g;let c=null;
- try{c=JSON.parse(localStorage.getItem(k)||"null")}catch{}
- if(c&&Date.now()-c.t<72e5)return c.d;
- try{
-  const r=await fetch("https://celestrak.org/NORAD/elements/gp.php?GROUP="+g.toUpperCase()+"&FORMAT=TLE");
-  if(!r.ok)throw 0;
-  const d=await r.text();
-  if(d.trim()&&!/^\s*</.test(d)){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d}))}catch{}return d}
- }catch{}
- return c?c.d:null;
-}
-async function loadData(){
- $("liveLabel").textContent="CONNECTING";
- let ok=0,added=0,n=0;const missing=[];
- for(const g of GROUPS){
-  n++;
-  const t=await getTLE(g);if(!t){missing.push(g);continue}
-  const recs=parseTLE(t);
-  if(recs.length){ok++;added+=addObjs(recs,g)}else missing.push(g);
-  if(n===3){update();renderList()}
- }
- $("updated").textContent=ok?new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"None";
- $("source").textContent=ok?`${ok}/${GROUPS.length} groups · +${added} new`+(missing.length?` · ${missing.length} not available`:""):"No data. Add ./data/*.tle files";
- $("source").title=missing.length?"Not available: "+missing.join(", "):"";
- $("liveLabel").textContent=ok?"DATA CONNECTED":"OFFLINE";
- update();renderList();renderFavs();
- if(!sel&&objs.length)select(issObj||objs[0],true);
-}
+      <section class="view" id="view-analyze" role="tabpanel" aria-labelledby="tab-analyze" tabindex="0" hidden>
+        <header class="view-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__rule"></span> ORBIT DETERMINATION / SGP4 ESTIMATES</p>
+            <h1>Analyze an orbit.</h1>
+            <p class="view-heading__copy">Explore the current element set, compare orbital characteristics, replay a propagated track, and estimate visibility from a selected observer site.</p>
+          </div>
+          <div class="heading-meta"><span class="heading-meta__label">MODEL LIMIT</span><strong>Elements are not observations</strong><span class="muted">Replay is reconstructed from the selected TLE, not a historical archive.</span></div>
+        </header>
 
-/* ---------- updates ---------- */
-const M=(id,a)=>$(id).innerHTML=a.map(([l,v,n])=>`<div class="card"><div class="lbl2">${esc(l)}</div><div class="val sm">${esc(v)}</div><div class="note">${esc(n||"")}</div></div>`).join("");
-function update(){
- const now=new Date();let ok=0;
- for(const o of objs){
-  if(hidden.has(o.cat)&&o!==sel&&o!==issObj){o.p=null;pos[o.i*3]=pos[o.i*3+1]=pos[o.i*3+2]=0;continue}
-  o.p=posOf(o,now);
-  if(o.p&&!hidden.has(o.cat)){ok++;const v=ll2v(o.p.lat,o.p.lon,rad(o.p.alt));pos[o.i*3]=v.x;pos[o.i*3+1]=v.y;pos[o.i*3+2]=v.z}
-  else{pos[o.i*3]=pos[o.i*3+1]=pos[o.i*3+2]=0}
- }
- geo.attributes.position.needsUpdate=true;
- $("total").textContent=objs.length.toLocaleString();$("valid").textContent=ok.toLocaleString();
- if(sel?.p){marker.visible=true;marker.position.copy(ll2v(sel.p.lat,sel.p.lon,rad(sel.p.alt)));$("topAlt").textContent=Math.round(sel.p.alt).toLocaleString()+" km";fillDetail(sel)}
- if(!issObj)issObj=objs.find(o=>/\bISS\b|ZARYA/i.test(o.name))||null;
- if(issObj?.p){
-  M("issBox",[["ALTITUDE",issObj.p.alt.toFixed(1)+" km"],["SPEED",issObj.p.vel.toFixed(2)+" km/s"],["SUBPOINT",issObj.p.lat.toFixed(1)+"°, "+issObj.p.lon.toFixed(1)+"°"]]);
-  $("issStatus").textContent="PROPAGATION ACTIVE";
- }
-}
-function renderList(){
- const q=$("search").value.trim().toLowerCase();
- const f=objs.filter(o=>(o.name.toLowerCase().includes(q)||idOf(o).includes(q))&&(filter==="all"||o.cat===filter));
- const box=$("list");
- if(!f.length){box.innerHTML='<div class="note" style="padding:20px;text-align:center">NO MATCHING OBJECTS</div>';return}
- box.innerHTML=f.slice(0,limit).map(o=>`<div class="row${o===sel?" sel":""}" data-id="${idOf(o)}"><span class="dot" style="background:${hex(COL[o.cat])}"></span><div style="min-width:0;flex:1"><div class="nm">${esc(o.name)}</div><div class="meta">NORAD ${idOf(o)} · ${o.cat.toUpperCase()}</div></div><div class="meta">${o.p?Math.round(o.p.alt).toLocaleString()+" km":"—"}</div></div>`).join("")+(f.length>limit?`<button class="btn" id="more" style="width:100%;margin:8px 0">LOAD MORE (${limit} / ${f.length})</button>`:"");
-}
-$("list").addEventListener("click",e=>{
- if(e.target.id==="more"){limit+=200;renderList();return}
- const row=e.target.closest(".row");if(row)select(byId.get(row.dataset.id));
-});
+        <div class="analysis-topline"><div><span class="panel-kicker">ANALYSIS TARGET</span><strong id="analysisTarget">Select a satellite in Explore</strong></div><button class="button button--quiet" id="analysisSelectObject" type="button">RETURN TO CATALOG</button></div>
 
-/* ---------- detailed satellite panel ---------- */
-const CATLABEL={station:"Space station",starlink:"Starlink constellation",gps:"Navigation (GPS / GNSS)",weather:"Weather / Earth observation",geo:"Geostationary",other:"Other satellite / object"};
-const DESC={station:"Crewed or modular space station in low Earth orbit.",starlink:"Part of SpaceX’s low-orbit broadband internet constellation.",gps:"Navigation satellite (GPS, Galileo, BeiDou or GLONASS) in medium Earth orbit.",weather:"Satellite observing clouds, storms and atmospheric conditions.",geo:"Orbits above the equator and appears to hover over one spot.",other:"Catalogued object: science, communications, Earth observation, military or debris."};
-function tleInfo(o){
- const a=o.l1,b=o.l2,yy=+a.slice(18,20),day=+a.slice(20,32),yr=yy<57?2000+yy:1900+yy;
- const d=a.slice(9,17).trim(),ly=+d.slice(0,2);
- return{epoch:new Date(Date.UTC(yr,0,1)+(day-1)*864e5),intl:d?((ly<57?2000+ly:1900+ly)+"-"+d.slice(2,5)+d.slice(5)):"—",cls:a[7]==="U"?"Unclassified":(a[7]||"—"),raan:+b.slice(17,25),argp:+b.slice(34,42),ma:+b.slice(43,51),mm:+b.slice(52,63),rev:b.slice(63,68).trim()||"—"};
-}
-const incType=i=>i==null?"—":i<5?"Equatorial":Math.abs(i-90)<=10?(i>95?"Polar, sun-synchronous-like":"Polar"):i>90?"Retrograde":"Prograde";
-const orbitClass=(alt,ecc,per)=>ecc>.25?"HEO (highly elliptical)":per>1400&&per<1480&&ecc<.1?"GEO":alt<2000?"LEO (low Earth orbit)":alt<35000?"MEO (medium Earth orbit)":"High orbit";
-const hhmm=min=>Number.isFinite(min)?Math.floor(min/60)+" h "+Math.round(min%60)+" min":"—";
-const it=(l,v,k,w)=>`<div${w?' class="w"':""}><label>${l}</label><b${k?` data-k="${k}"`:""}>${v}</b></div>`;
-const sec=t=>`<div class="sect">${t}</div>`;
-function fillDetail(o){
- if(!o.p)return;
- const p=o.p,m=metrics(o),id=idOf(o),fv=favs.has(id),t=tleInfo(o),key=id+(fv?"1":"0"),box=$("detail");
- const f=(v,d,u="")=>v==null||!Number.isFinite(v)?"—":v.toFixed(d)+u;
- if(box.dataset.key!==key){
-  box.dataset.key=key;
-  const semi=m.perigee!=null?(m.perigee+m.apogee)/2+RE:null;
-  box.innerHTML=
-  `<div style="display:flex;justify-content:space-between;gap:8px"><div><b>${esc(o.name)}</b><div class="meta">${esc(CATLABEL[o.cat])} · ${esc(o.source||"imported")}</div></div><button class="fav${fv?" on":""}" id="favBtn">${fv?"★":"☆"}</button></div>`
-  +`<div class="note" style="margin-top:6px">${esc(DESC[o.cat])}</div>`
-  +sec("LIVE POSITION")+`<div class="grid2">`+it("ALTITUDE","","alt",1)+it("SPEED","","vel")+it("SPEED (KM/H)","","velh")+it("LATITUDE","","lat")+it("LONGITUDE","","lon")+it("LIGHTING","","sun",1)+`</div>`
-  +sec("ORBIT")+`<div class="grid2">`+it("CLASS",esc(orbitClass(p.alt,m.ecc,m.period)),"",1)+it("DIRECTION",incType(m.inc))+it("INCLINATION",f(m.inc,2,"°"))+it("ECCENTRICITY",f(m.ecc,6))+it("PERIOD",hhmm(m.period))+it("ORBITS / DAY",f(t.mm,3))+it("PERIGEE",m.perigee==null?"—":Math.round(m.perigee).toLocaleString()+" km")+it("APOGEE",m.apogee==null?"—":Math.round(m.apogee).toLocaleString()+" km")+it("SEMI-MAJOR AXIS",semi==null?"—":Math.round(semi).toLocaleString()+" km",0,1)+`</div>`
-  +sec("ORBITAL ELEMENTS")+`<div class="grid2">`+it("RAAN",f(t.raan,2,"°"))+it("ARG. OF PERIGEE",f(t.argp,2,"°"))+it("MEAN ANOMALY",f(t.ma,2,"°"))+it("BSTAR DRAG",Number.isFinite(o.satrec.bstar)?o.satrec.bstar.toExponential(3):"—")+`</div>`
-  +sec("IDENTITY AND DATA")+`<div class="grid2">`+it("NORAD ID",id)+it("INTL. DESIGNATOR",esc(t.intl))+it("CLASSIFICATION",esc(t.cls))+it("REV. AT EPOCH",esc(t.rev))+it("ELEMENT EPOCH",t.epoch.toISOString().slice(0,16).replace("T"," ")+" UTC","",1)+it("DATA AGE","","age",1)+`</div>`
-  +`<div style="margin-top:12px;font:10px monospace"><a href="https://www.n2yo.com/satellite/?s=${id}" target="_blank" rel="noopener">N2YO ↗</a> · <a href="https://celestrak.org/NORAD/elements/gp.php?CATNR=${id}&FORMAT=TLE" target="_blank" rel="noopener">CELESTRAK TLE ↗</a></div>`
-  +`<details><summary>RAW TLE</summary><pre>${esc(o.l1)}\n${esc(o.l2)}</pre></details>`;
- }
- const set=(k,v)=>{const e=box.querySelector(`[data-k="${k}"]`);if(e)e.textContent=v};
- const ageH=(Date.now()-t.epoch)/36e5;
- set("alt",p.alt.toFixed(1)+" km ("+Math.round(p.alt*.621371).toLocaleString()+" mi)");
- set("vel",p.vel.toFixed(2)+" km/s");
- set("velh",Math.round(p.vel*3600).toLocaleString()+" km/h");
- set("lat",Math.abs(p.lat).toFixed(2)+"° "+(p.lat>=0?"N":"S"));
- set("lon",Math.abs(p.lon).toFixed(2)+"° "+(p.lon>=0?"E":"W"));
- set("sun",sunlit(p)?"☀ In sunlight":"☾ In Earth’s shadow");
- set("age",(ageH<48?ageH.toFixed(1)+" hours":(ageH/24).toFixed(1)+" days")+(ageH>72?" (old, less accurate)":""));
-}
-$("detail").addEventListener("click",e=>{if(e.target.id==="favBtn"&&sel){const id=idOf(sel);favs.has(id)?favs.delete(id):favs.add(id);try{localStorage.setItem("orbitalFavorites",JSON.stringify([...favs]))}catch{}fillDetail(sel);renderFavs()}});
-function select(o,quiet){
- if(!o)return;sel=o;if(!o.p)o.p=posOf(o);
- if(!quiet&&!intro)flyUntil=performance.now()+1400;
- renderList();fillDetail(o);
- $("topAlt").textContent=o.p?Math.round(o.p.alt).toLocaleString()+" km":"—";
- if(o.p){marker.visible=true;marker.position.copy(ll2v(o.p.lat,o.p.lon,rad(o.p.alt)))}
- drawTrail(o);drawGround(o);
-}
-function drawTrail(o){
- if(trail){scene.remove(trail);trail.geometry.dispose();trail.material.dispose();trail=null}
- if(!showTrail)return;
- const per=metrics(o).period||90,t0=Date.now(),v=[];
- for(let i=0;i<=120;i++){const p=posOf(o,new Date(t0+i*per*500));if(p)v.push(ll2v(p.lat,p.lon,rad(p.alt)))}
- if(v.length<2)return;
- const base=new THREE.Color(COL[o.cat]),c=[];
- v.forEach((_,i)=>{const k=1-i/v.length;c.push(base.r*k,base.g*k,base.b*k)});
- const g=new THREE.BufferGeometry().setFromPoints(v);g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));
- trail=new THREE.Line(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
- scene.add(trail);
-}
-function drawGround(o){
- const c=$("groundMap"),x=c.getContext("2d"),w=c.width,h=c.height;
- x.clearRect(0,0,w,h);x.strokeStyle="#20344c";x.lineWidth=1;
- for(let lo=-180;lo<=180;lo+=30){const a=(lo+180)/360*w;x.beginPath();x.moveTo(a,0);x.lineTo(a,h);x.stroke()}
- for(let la=-60;la<=60;la+=30){const y=(90-la)/180*h;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()}
- const per=metrics(o).period||95;let prev=null;
- x.strokeStyle="#51d9f4";x.lineWidth=3;x.beginPath();
- for(let i=0;i<=240;i++){
-  const p=posOf(o,new Date(Date.now()+i*per*250));if(!p){prev=null;continue}
-  const px=(p.lon+180)/360*w,py=(90-p.lat)/180*h;
-  (prev===null||Math.abs(px-prev)>w/2)?x.moveTo(px,py):x.lineTo(px,py);
-  prev=px;
- }
- x.stroke();
- if(o.p){x.fillStyle="#ffdf70";x.beginPath();x.arc((o.p.lon+180)/360*w,(90-o.p.lat)/180*h,7,0,6.283);x.fill()}
- $("gtName").textContent=o.name.toUpperCase();
-}
-function renderFavs(){
- const s=objs.filter(o=>favs.has(idOf(o)));
- $("favList").innerHTML=s.length?"":'<div class="note">Select a satellite and tap ☆ to pin it here.</div>';
- for(const o of s){const b=document.createElement("button");b.className="btn";b.textContent=o.name+" · NORAD "+idOf(o);b.onclick=()=>{select(o);$("earth").scrollIntoView({behavior:"smooth"})};$("favList").appendChild(b)}
-}
-function clocks(){
- const now=new Date();$("utc").textContent="UTC "+now.toISOString().slice(11,19);
- $("clocks").innerHTML=CITIES.map(([n,tz])=>`<div class="clock"><b>${n}</b><div class="t">${new Intl.DateTimeFormat("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(now)}</div><div class="meta">${new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",month:"short",day:"numeric"}).format(now)}</div></div>`).join("");
-}
+        <div class="analysis-grid">
+          <section class="panel analysis-card" aria-labelledby="passHeading">
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">TOPOCENTRIC GEOMETRY / 10° ELEVATION CUT</p><h2 id="passHeading">Upcoming visibility opportunities</h2></div><span class="status-label">ESTIMATES</span></div>
+            <div class="observer-tools">
+              <label class="select-control"><span>OBSERVER SITE</span><select id="observerCity" aria-label="Observer location"></select></label>
+              <button class="button button--quiet" id="useLocation" type="button">USE DEVICE LOCATION</button>
+              <button class="button button--primary" id="predictPasses" type="button">CALCULATE NEXT 24 H</button>
+            </div>
+            <div class="observer-status" id="observerStatus" role="status" aria-live="polite">Approximate city-center coordinates. Device location is requested only after you select the location button.</div>
+            <div class="pass-status" id="passStatus" role="status" aria-live="polite">Select an object and calculate to inspect its next passes.</div>
+            <div class="pass-list" id="passList"></div>
+            <p class="data-note">Geometric estimates from current TLE elements; terrain, buildings, refraction, local obstructions and actual visibility are not modelled. Not a promise of observation.</p>
+          </section>
 
-/* ---------- space weather (from ./data snapshots) ---------- */
-async function loadSpace(){
- const rd=async p=>{const r=await fetch(p+"?v="+Math.floor(Date.now()/6e5));if(!r.ok)throw 0;return r.json()};
- const out=[["SOLAR WIND SPEED","—"],["SOLAR WIND DENSITY","—"],["PLANETARY K-INDEX","—"],["LATEST FLARE","—"]];let miss=[];
- try{const r=(await rd("./data/solar-wind.json")).slice(1).reverse().find(x=>+x[1]&&+x[2]);if(r){out[0][1]=Math.round(+r[2])+" km/s";out[1][1]=(+r[1]).toFixed(1)+" /cm³"}}catch{miss.push("solar wind")}
- try{const r=(await rd("./data/planetary-k-index.json")).slice(1).reverse().find(x=>x[1]&&Number.isFinite(+x[1]));if(r){const k=+r[1];out[2][1]=k.toFixed(1);out[2].push(k>=7?"STRONG":k>=5?"ACTIVE":k>=4?"UNSETTLED":"QUIET")}}catch{miss.push("K-index")}
- try{const f=(await rd("./data/xray-flares.json")).filter(x=>x.current_class&&x.begin_time).sort((a,b)=>new Date(b.begin_time)-new Date(a.begin_time))[0];if(f){out[3][1]=f.current_class;out[3].push(new Date(f.begin_time).toLocaleString())}}catch{miss.push("flares")}
- M("spaceBox",out);
- $("spaceNote").textContent=miss.length?"Snapshot unavailable: "+miss.join(", ")+". Run your data workflow, or see NOAA SWPC for official conditions.":"Scheduled NOAA snapshots. See NOAA SWPC for official alerts.";
-}
+          <section class="panel analysis-card orbit-analysis" aria-labelledby="orbitAnalysisHeading">
+            <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">ORBITAL ELEMENTS / SAMPLED WITH SGP4</p><h2 id="orbitAnalysisHeading">Ground track & altitude profile</h2></div><span class="status-label" id="trackStatus">NO OBJECT</span></div>
+            <div class="replay-tools">
+              <button class="icon-button" id="replayToggle" type="button" aria-pressed="false" disabled>PLAY MODEL</button>
+              <label class="timeline-control"><span class="visually-hidden">Choose a propagation time from 24 hours before to 24 hours after now</span><input id="timelineSlider" type="range" min="-24" max="24" step="0.25" value="0" disabled /><span id="timelineLabel">NOW · awaiting TLE</span></label>
+              <button class="icon-button" id="timelineReset" type="button" disabled>NOW</button>
+            </div>
+            <p class="model-warning"><strong>MODEL REPLAY, NOT HISTORY.</strong> Positions on this timeline are SGP4 reconstructions from the current element set; no archived observation record is available in this repository.</p>
+            <div class="chart-shell"><canvas id="groundTrack" aria-label="Latitude and longitude ground track from SGP4 propagation"></canvas><div class="chart-axis"><span>−180° LONGITUDE</span><span>LATITUDE / LONGITUDE · ONE REVOLUTION</span><span>+180°</span></div></div>
+            <div class="chart-shell chart-shell--altitude"><canvas id="altitudeChart" aria-label="Propagated satellite altitude through one orbital period"></canvas><div class="chart-axis"><span>START OF REVOLUTION</span><span>ALTITUDE ABOVE MODEL ELLIPSOID / KM</span><span>END</span></div></div>
+          </section>
+        </div>
 
-/* ---------- Earth systems (live from public APIs) ---------- */
-async function J(url,ms=18000){
- const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
- try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}
-}
-const nf=(v,d=1)=>v!=null&&Number.isFinite(+v)?(+v).toFixed(d):"—";
-const wxText=c=>c===0?"Clear":c<4?"Cloudy":c<50?"Fog":c<70?"Rain":c<80?"Snow":c<90?"Showers":"Thunderstorm";
-const wxIcon=c=>c===0?"☀":c<4?"⛅":c<50?"☁":c<70?"🌧":c<80?"❄":c<90?"🌦":"⚡";
-const compass=d=>Number.isFinite(+d)?["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16]:"";
-const city=()=>CITIES[+$("city").value||0];
-async function loadWeather(){
- const c=city();$("wxStatus").textContent="Fetching "+c[0]+"…";
- try{
-  const q=new URLSearchParams({latitude:c[2],longitude:c[3],current:"temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m",daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max",forecast_days:"5",timezone:"auto"});
-  const d=await J("https://api.open-meteo.com/v1/forecast?"+q),n=d.current||{},y=d.daily||{};
-  M("wxBox",[["TEMPERATURE",nf(n.temperature_2m)+" °C",wxText(n.weather_code)],["FEELS LIKE",nf(n.apparent_temperature)+" °C"],["HUMIDITY",nf(n.relative_humidity_2m,0)+"%"],["WIND",nf(n.wind_speed_10m)+" km/h",compass(n.wind_direction_10m)],["PRECIPITATION",nf(n.precipitation)+" mm"],["CLOUD COVER",nf(n.cloud_cover,0)+"%"],["PRESSURE",nf(n.pressure_msl,0)+" hPa"],["UV INDEX (TODAY)",nf(y.uv_index_max?.[0])]]);
-  $("fcBox").innerHTML=(y.time||[]).slice(0,5).map((t,i)=>`<div class="fc"><div>${new Date(t+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric"})}</div><div class="i">${wxIcon(y.weather_code[i])}</div><div>${nf(y.temperature_2m_max[i],0)}° / ${nf(y.temperature_2m_min[i],0)}°C</div><div style="color:#6edcf3;margin-top:4px">RAIN ${nf(y.precipitation_probability_max[i],0)}%</div></div>`).join("");
-  $("wxStatus").textContent=c[0]+" · model time "+(n.time||"n/a")+" · model guidance, not an official warning service";
- }catch(e){$("wxStatus").textContent="Weather unavailable: "+e.message}
-}
-const aqiCat=v=>!Number.isFinite(+v)?"Not reported":v<=50?"Good":v<=100?"Moderate":v<=150?"Unhealthy for sensitive groups":v<=200?"Unhealthy":v<=300?"Very unhealthy":"Hazardous";
-async function loadAir(){
- const c=city();$("airStatus").textContent="Fetching "+c[0]+"…";
- try{
-  const q=new URLSearchParams({latitude:c[2],longitude:c[3],current:"us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,dust",timezone:"auto"});
-  const n=(await J("https://air-quality-api.open-meteo.com/v1/air-quality?"+q)).current||{};
-  M("airBox",[["US AQI",nf(n.us_aqi,0),aqiCat(n.us_aqi)],["PM2.5",nf(n.pm2_5)+" μg/m³"],["PM10",nf(n.pm10)+" μg/m³"],["OZONE",nf(n.ozone)+" μg/m³"],["NITROGEN DIOXIDE",nf(n.nitrogen_dioxide)+" μg/m³"],["DUST",nf(n.dust)+" μg/m³"]]);
-  $("airStatus").textContent=c[0]+" · model time "+(n.time||"n/a");
- }catch(e){$("airStatus").textContent="Air-quality feed unavailable: "+e.message}
-}
-async function loadOcean(){
- const r=REGIONS[$("region").value],name=$("region").selectedOptions[0].textContent;$("oceanStatus").textContent="Fetching "+name+"…";
- try{
-  const q=new URLSearchParams({latitude:r[0],longitude:r[1],hourly:"sea_surface_temperature,wave_height,wave_period,sea_level_height_msl",forecast_hours:"1",timezone:"auto"});
-  const h=(await J("https://marine-api.open-meteo.com/v1/marine?"+q)).hourly||{};
-  const f=k=>Array.isArray(h[k])?h[k].find(v=>v!=null):null;
-  M("oceanBox",[["SEA-SURFACE TEMPERATURE",f("sea_surface_temperature")==null?"—":nf(f("sea_surface_temperature"))+" °C"],["WAVE HEIGHT",f("wave_height")==null?"—":nf(f("wave_height"),2)+" m"],["WAVE PERIOD",f("wave_period")==null?"—":nf(f("wave_period"))+" s"],["SEA LEVEL",f("sea_level_height_msl")==null?"—":nf(f("sea_level_height_msl"),2)+" m"]]);
-  $("oceanStatus").textContent=name+" · point sample at "+r[0]+"°, "+r[1]+"° · not a basin-wide average";
- }catch(e){$("oceanStatus").textContent="Marine data unavailable: "+e.message}
-}
-function evRow(box,title,meta){
- const d=document.createElement("div");d.className="ev";
- const b=document.createElement("b");b.textContent=title||"Untitled event";
- const s=document.createElement("small");s.textContent=meta||"";
- d.append(b,s);box.appendChild(d);
-}
-async function loadEvents(){
- $("eonetN").textContent=$("quakeN").textContent="…";
- const eo=(async()=>{
-  const ev=(await J("https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=50")).events||[];
-  $("eonetN").textContent=ev.length.toLocaleString();
-  const box=$("eonetList");box.innerHTML="";
-  ev.slice(0,8).forEach(e=>{const g=e.geometry?.[e.geometry.length-1];evRow(box,e.title,((e.categories||[]).map(c=>c.title).join(" · ")||"Event")+" · "+(g?.date?new Date(g.date).toLocaleDateString():"date n/a"))});
-  if(!ev.length)box.innerHTML='<div class="note">No open events returned.</div>';
- })().catch(e=>{$("eonetN").textContent="—";$("eonetList").innerHTML='<div class="note">NASA EONET unavailable: '+esc(e.message)+'</div>'});
- const qk=(async()=>{
-  const q=((await J("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson")).features||[]).sort((a,b)=>(b.properties?.time||0)-(a.properties?.time||0));
-  $("quakeN").textContent=q.length.toLocaleString();
-  const big=q.reduce((b,x)=>x.properties?.mag!=null&&(!b||x.properties.mag>b.properties.mag)?x:b,null);
-  $("quakeMax").textContent=big?nf(big.properties.mag):"—";
-  const box=$("quakeList");box.innerHTML="";
-  q.slice(0,8).forEach(x=>{const p=x.properties||{};evRow(box,"M "+nf(p.mag)+" · "+(p.place||"Location n/a"),(p.time?new Date(p.time).toLocaleString():"time n/a")+" · depth "+nf(x.geometry?.coordinates?.[2])+" km")});
-  if(!q.length)box.innerHTML='<div class="note">No earthquakes returned.</div>';
- })().catch(e=>{$("quakeN").textContent=$("quakeMax").textContent="—";$("quakeList").innerHTML='<div class="note">USGS unavailable: '+esc(e.message)+'</div>'});
- await Promise.allSettled([eo,qk]);
-}
+        <section class="panel comparison-panel" aria-labelledby="comparisonHeading">
+          <div class="panel-heading panel-heading--compact"><div><p class="panel-kicker">SIDE-BY-SIDE / MAXIMUM THREE OBJECTS</p><h2 id="comparisonHeading">Satellite comparison</h2></div><span class="status-label" id="compareCount">0 / 3 SELECTED</span></div>
+          <div id="comparisonTable" class="comparison-body"><div class="empty-line">Add an object from its profile to compare available orbital elements.</div></div>
+        </section>
 
-/* ---------- controls ---------- */
-$("search").addEventListener("input",()=>{limit=200;renderList()});
-document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{document.querySelectorAll(".f").forEach(x=>x.classList.remove("on"));b.classList.add("on");filter=b.dataset.f;limit=200;renderList()});
-$("reset").onclick=()=>{$("follow").checked=false;flyUntil=0;controls.reset()};
-$("spin").onclick=()=>{spin=!spin;$("spin").textContent="AUTO ROTATE: "+(spin?"ON":"OFF")};
-$("showCities").onchange=e=>cityGroup.visible=e.target.checked;
-$("showTrail").onchange=e=>{showTrail=e.target.checked;sel&&drawTrail(sel)};
-document.querySelectorAll("[data-layer]").forEach(b=>b.onchange=()=>{b.checked?hidden.delete(b.dataset.layer):hidden.add(b.dataset.layer);update()});
-$("refreshWx").onclick=loadSpace;$("refreshEv").onclick=loadEvents;
-$("region").onchange=loadOcean;
-$("city").innerHTML=CITIES.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join("");
-$("city").onchange=()=>{loadWeather();loadAir()};
-$("sheetHead").addEventListener("click",e=>{if(innerWidth<=1000&&!e.target.closest("label"))$("satellites").classList.toggle("open")});
-$("upload").onchange=async e=>{
- const f=e.target.files[0];if(!f)return;
- const n=addObjs(parseTLE(await f.text()),"imported");
- $("source").textContent=n+" imported from "+f.name;update();renderList();if(n&&!sel)select(objs[0]);
- if(!n)alert("No valid standard TLE records found.");e.target.value="";
-};
-const wrap=document.querySelector(".globe");
-$("cinema").onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await wrap.requestFullscreen()}catch(e){console.warn("Cinema mode unavailable",e)}};
-document.addEventListener("fullscreenchange",()=>{$("cinema").textContent=document.fullscreenElement?"EXIT CINEMA":"CINEMA MODE";resize()});
-const LAYERS={blue:"earth-blue-marble.jpg",night:"earth-night.jpg",topo:"earth-topology.png"};
-$("layer").onchange=e=>loader.load(IMG+LAYERS[e.target.value],t=>{t.colorSpace=THREE.SRGBColorSpace;const old=earth.material.map;earth.material.map=t;earth.material.needsUpdate=true;if(old)old.dispose()});
+        <details class="panel education-panel">
+          <summary><span><span class="panel-kicker">REFERENCE</span><strong>How to read orbital parameters</strong></span><span class="details-toggle">OPEN</span></summary>
+          <div class="education-grid">
+            <article><h3>Altitude & orbital speed</h3><p>Altitude is the propagated satellite height above the reference ellipsoid. Orbital speed changes along eccentric orbits; a low-Earth orbit moves faster than a high orbit.</p></article>
+            <article><h3>Inclination</h3><p>The angle between an orbit plane and Earth’s equator. Near-polar inclinations cross many latitudes; low-inclination orbits remain closer to the equator.</p></article>
+            <article><h3>Eccentricity</h3><p>A value near zero describes a near-circular orbit. Larger values mean a more elongated path, with distinct perigee and apogee altitudes.</p></article>
+            <article><h3>Period & TLE age</h3><p>Period is derived from mean motion. TLEs lose accuracy with time—especially in low orbit—so the element epoch and age matter as much as the displayed decimal places.</p></article>
+          </div>
+        </details>
+      </section>
+    </main>
 
-/* expand / hide button on every section except the Earth Events section itself */
-document.querySelectorAll(".panel.sec").forEach(s=>{
- if(s.id==="events")return;
- const head=s.querySelector(":scope>.head");if(!head)return;
- const key="orbitalShut_"+s.id,b=document.createElement("button");b.className="btn tgl";b.type="button";
- const set=shut=>{s.classList.toggle("shut",shut);b.textContent=shut?"▸ EXPAND":"▾ HIDE";b.setAttribute("aria-expanded",String(!shut));try{localStorage.setItem(key,shut?"1":"0")}catch{}};
- b.onclick=()=>set(!s.classList.contains("shut"));head.appendChild(b);
- let saved=null;try{saved=localStorage.getItem(key)}catch{}set(saved==="1");
-});
-/* expand / hide the NASA ENVIRONMENTAL EVENTS list */
-(()=>{
- const list=$("eonetList"),title=list.parentElement.querySelector(".title");
- const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
- title.replaceWith(row);row.appendChild(title);
- const b=document.createElement("button");b.className="btn";b.type="button";
- const set=shut=>{list.hidden=shut;b.textContent=shut?"▸ EXPAND":"▾ HIDE";b.setAttribute("aria-expanded",String(!shut));try{localStorage.setItem("orbitalShut_eonet",shut?"1":"0")}catch{}};
- b.onclick=()=>set(!list.hidden);row.appendChild(b);
- let saved=null;try{saved=localStorage.getItem("orbitalShut_eonet")}catch{}set(saved==="1");
-})();
+    <footer class="site-footer">
+      <div class="footer-brand"><span class="brand__mark" aria-hidden="true"><i></i></span><span>ORBITAL INTELLIGENCE</span></div>
+      <p>Independent educational visualization. Satellite positions are SGP4 estimates, not navigation or collision-avoidance data.</p>
+      <p class="footer-links"><a href="https://celestrak.org/" target="_blank" rel="noopener noreferrer">CELESTRAK</a><a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener noreferrer">NOAA SWPC</a><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">OPEN-METEO</a><a href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener noreferrer">NASA EONET</a><a href="https://earthquake.usgs.gov/" target="_blank" rel="noopener noreferrer">USGS</a></p>
+    </footer>
 
-/* independent expand / hide button for the RECENT EARTHQUAKES list */
-(()=>{
- const list=$("quakeList"),title=list.parentElement.querySelector(".title");
- const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
- title.replaceWith(row);row.appendChild(title);
- const b=document.createElement("button");b.className="btn";b.type="button";
- const set=shut=>{list.hidden=shut;b.textContent=shut?"▸ EXPAND":"▾ HIDE";b.setAttribute("aria-expanded",String(!shut));try{localStorage.setItem("orbitalShut_quakes",shut?"1":"0")}catch{}};
- b.onclick=()=>set(!list.hidden);row.appendChild(b);
- let saved=null;try{saved=localStorage.getItem("orbitalShut_quakes")}catch{}set(saved==="1");
-})();
-
-clocks();update();loadData();loadSpace();loadWeather();loadAir();loadOcean();loadEvents();
-setInterval(clocks,1000);
-setInterval(update,2000);
-setInterval(renderList,30000);
-setInterval(loadData,2*60*60*1000);
-setInterval(loadSpace,10*60*1000);
-setInterval(()=>{loadWeather();loadAir();loadOcean();loadEvents()},15*60*1000);
-</script></body></html>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
