@@ -1,28 +1,63 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const html = await readFile(path.join(root, "src/index.html"), "utf8");
+const css = await readFile(path.join(root, "src/styles/tokens.css"), "utf8");
 
-const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]);
+const idSet = new Set(ids);
 
-test("every static app element lookup has a matching unique HTML id", () => {
-  const unique = new Set(ids);
-  assert.equal(unique.size, ids.length, "duplicate element ids make app lookups ambiguous");
-  const referenced = [...app.matchAll(/\$\(["']([A-Za-z][\w-]*)["']\)/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(referenced.filter((id) => !unique.has(id)))], [], "missing selectors");
-});
-
-test("the primary views and external scientific modules are wired in the document", () => {
-  for (const id of ["tab-explore", "tab-monitor", "tab-analyze", "view-explore", "view-monitor", "view-analyze", "globe", "satelliteList", "sourceRows"]) {
-    assert.ok(ids.includes(id), `${id} should be present in the page`);
+async function listJs(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const out = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...await listJs(full));
+    else if (entry.name.endsWith(".js")) out.push(full);
   }
-  assert.match(html, /"three"\s*:\s*"https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.187\.0/);
-  assert.match(html, /"satellite\.js"\s*:\s*"https:\/\/cdn\.jsdelivr\.net\/npm\/satellite\.js@7\.2\.0/);
+  return out;
+}
+
+test("HTML element IDs are unique and all core views and controls exist", () => {
+  assert.equal(new Set(ids).size, ids.length, "duplicate IDs make lookups ambiguous");
+  for (const required of [
+    "tab-tracker", "tab-passes", "tab-environment",
+    "view-tracker", "view-passes", "view-environment",
+    "globeMount", "catalogList", "catalogSearch", "groundMapCanvas",
+    "skyplotSvgWrap", "solarWindChart", "kpChart", "xrayChart",
+    "commandModal", "settingsModal", "tleModal", "compareDrawer",
+  ]) assert.ok(idSet.has(required), `${required} must be present`);
 });
 
-test("reduced-motion preferences are respected in the visual system", () => {
+test("every static $(id) lookup across UI modules resolves to a real HTML id", async () => {
+  const files = await listJs(path.join(root, "src"));
+  const dynamicIds = new Set(["loadMoreRowsBtn", "miniChangeObserver"]);
+  const missing = new Set();
+  for (const file of files) {
+    const source = await readFile(file, "utf8");
+    for (const match of source.matchAll(/\$\(["']([A-Za-z][\w-]*)["']\)/g)) {
+      if (!idSet.has(match[1]) && !dynamicIds.has(match[1])) missing.add(`${match[1]} (${path.relative(root, file)})`);
+    }
+  }
+  assert.deepEqual([...missing], [], `missing element IDs: ${[...missing].join(", ")}`);
+});
+
+test("root native ESM entry wires import map, src modules, and styles", async () => {
+  const rootHtml = await readFile(path.join(root, "index.html"), "utf8");
+  assert.match(rootHtml, /type="importmap"/);
+  assert.match(rootHtml, /src="\.\/src\/main\.js"/);
+  for (const css of ["tokens.css", "layout.css", "components.css"]) {
+    assert.ok(rootHtml.includes(`./src/styles/${css}`), `root entry should link ${css}`);
+  }
+});
+
+test("no placeholder href links, reduced motion supported, and PWA manifest linked", () => {
+  assert.doesNotMatch(html, /href=["']#["']/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(html, /rel="manifest"/);
+  assert.match(html, /<meta name="viewport"/);
 });

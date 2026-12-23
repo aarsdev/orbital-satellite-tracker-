@@ -1,0 +1,15 @@
+{
+  "name": "ORBITAL Intelligence",
+  "short_name": "ORBITAL",
+  "description": "Real-time satellite tracking, pass prediction, and space environment monitoring from public orbital data.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
