@@ -1,10 +1,23 @@
 {
   "name": "orbital-intelligence",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "description": "ORBITAL Intelligence — professional satellite tracking and space environment platform",
   "scripts": {
-    "check": "node --check src/app.js && node --check src/core.js && node --check src/data-client.js",
-    "test": "node --test tests/*.test.js && node scripts/run-python-tests.js"
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build && node scripts/copy-static.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "check": "node --check src/main.js",
+    "test:unit": "node --test tests/*.test.js",
+    "test:py": "node scripts/run-python-tests.js",
+    "test": "npm run test:unit && npm run test:py"
+  },
+  "dependencies": {
+    "satellite.js": "6.0.2",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
   }
 }

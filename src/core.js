@@ -1,3 +1,5 @@
+import { sunEciVector } from "./orbit/analytics.js";
+
 export const EARTH_RADIUS_KM = 6378.135;
 const DAY_MS = 86_400_000;
 
@@ -184,7 +186,7 @@ function formatDuration(milliseconds) {
 }
 
 export function orbitMetrics(satrec) {
-  const meanMotion = Number(satrec?.no_kozai);
+  const meanMotion = Number(satrec?.no_kozai ?? satrec?.no);
   const eccentricity = Number(satrec?.ecco);
   if (!(meanMotion > 0) || !Number.isFinite(eccentricity)) return {};
 
@@ -311,26 +313,41 @@ function refinePeak(elevationAtMs, pass, stepMs) {
 }
 
 export function observerElevation(satellite, satrec, date, observer) {
+  if (!observer) return null;
+  const latDeg = Number(observer.latitude ?? observer.lat);
+  const lonDeg = Number(observer.longitude ?? observer.lon);
+  if (!Number.isFinite(latDeg) || !Number.isFinite(lonDeg)) return null;
+
   const propagated = satellite.propagate(satrec, date);
   if (!propagated?.position || typeof propagated.position === "boolean") return null;
 
   const gmst = satellite.gstime(date);
   const satelliteEcf = satellite.eciToEcf(propagated.position, gmst);
   const lookAngles = satellite.ecfToLookAngles({
-    latitude: observer.latitude * Math.PI / 180,
-    longitude: observer.longitude * Math.PI / 180,
+    latitude: latDeg * Math.PI / 180,
+    longitude: lonDeg * Math.PI / 180,
     height: Number(observer.heightKm) || 0,
   }, satelliteEcf);
   return Number.isFinite(lookAngles.elevation) ? lookAngles.elevation * 180 / Math.PI : null;
 }
 
 export function sunlitFraction(satellite, satrec, date) {
+  const sun = sunEciVector(satellite, date);
+  if (!sun) return null;
   const propagated = satellite.propagate(satrec, date);
   if (!propagated?.position || typeof propagated.position === "boolean") return null;
-  if (typeof satellite.shadowFraction !== "function" || typeof satellite.sunPos !== "function") return null;
-  const sunlight = satellite.sunPos(satellite.jday(date)).rsun;
-  const obscured = satellite.shadowFraction(sunlight, propagated.position);
-  return Number.isFinite(obscured) ? Math.max(0, Math.min(1, 1 - obscured)) : null;
+  const sunLength = sun.length;
+  const sx = sun.x / sunLength, sy = sun.y / sunLength, sz = sun.z / sunLength;
+  const r = propagated.position;
+  // Projection along the Earth-to-Sun axis and perpendicular miss distance from Earth's center.
+  const along = r.x * sx + r.y * sy + r.z * sz;
+  if (along >= 0) return 1;
+  const missKm = Math.hypot(r.x - along * sx, r.y - along * sy, r.z - along * sz);
+  const outer = EARTH_RADIUS_KM * 1.008;
+  const inner = EARTH_RADIUS_KM * 0.992;
+  if (missKm >= outer) return 1;
+  if (missKm <= inner) return 0;
+  return (missKm - inner) / (outer - inner);
 }
 
 export function categoryFor(name, group) {
