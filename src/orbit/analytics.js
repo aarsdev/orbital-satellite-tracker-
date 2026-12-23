@@ -135,6 +135,15 @@ export function formatPeriodShort(minutes) {
   return `${h}h ${m}m`;
 }
 
+// Familiar names that differ from compact CelesTrak TLE names (e.g. HST vs Hubble).
+const SEARCH_ALIASES = {
+  "20580": "hubble space telescope",
+  "25544": "international space station zarya",
+  "53239": "tiangong china space station",
+  "48274": "tiangong china space station",
+  "54216": "tiangong china space station",
+};
+
 export function filterCatalog(catalog, {
   query = "",
   activeCategories = null,
@@ -155,7 +164,7 @@ export function filterCatalog(catalog, {
     // Category chips filter the main "all" tab; favorites/recent tabs and non-empty searches span all groups.
     if (mode === "all" && !q && activeSet && !activeSet.has(item.category)) return false;
     if (q) {
-      const haystack = `${item.name} ${item.catalogId}`.toLowerCase();
+      const haystack = `${item.name} ${item.catalogId} ${SEARCH_ALIASES[id] || ""}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;

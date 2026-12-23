@@ -75,3 +75,15 @@ test("Kp maps to NOAA geomagnetic storm G-scale", () => {
   assert.equal(kpToStormScale(5.33).code, "G1");
   assert.equal(kpToStormScale(9).code, "G5");
 });
+
+test("favorites scope ignores category chips and famous-spacecraft aliases match", () => {
+  const catalog = [
+    { name: "ISS (ZARYA)", catalogId: "25544", category: "station", satrec: { inclo: 0.9 } },
+    { name: "HST", catalogId: "20580", category: "science", satrec: { inclo: 0.49 } },
+    { name: "STARLINK-1007", catalogId: "44713", category: "starlink", satrec: { inclo: 0.93 } },
+  ];
+  const saved = filterCatalog(catalog, { mode: "favorites", favoriteIds: new Set(["20580"]), activeCategories: ["station"] });
+  assert.deepEqual(saved.map((i) => i.catalogId), ["20580"]);
+  const hubble = filterCatalog(catalog, { query: "hubble", activeCategories: ["station"] });
+  assert.deepEqual(hubble.map((i) => i.catalogId), ["20580"]);
+});
