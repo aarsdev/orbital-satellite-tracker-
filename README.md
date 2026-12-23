@@ -1,50 +1,89 @@
-# ORBITAL Intelligence
+# ORBITAL Intelligence — Space Domain Console
 
-A static, browser-based space-monitoring and orbital-analysis platform. The interface separates **Explore**, **Monitor**, and **Analyze** workflows and uses public element sets, scheduled provider snapshots, and gridded model output.
+A browser-based satellite tracking, pass prediction, and space environment platform. The interface is built around a shader-rendered 3D Earth, local SGP4/SDP4 propagation in a Web Worker, and public scientific data from CelesTrak and NOAA SWPC.
 
 **Published site:** <https://aarsdev.github.io/orbital-satellite-tracker-/>
 
-## Run locally
+## What is inside
 
-Serve the repository root over HTTP (ES modules and local data files do not work reliably from `file://`):
+- **Tracker (3D globe)**
+  - 3D Earth with bundled NASA Blue Marble day imagery, night city lights, terrain relief, real solar-position day/night terminator, ocean specular glint, atmospheric limb halo, optional graticule, spaceport beacons, and optional illustrative clouds (off by default and labeled as illustrative).
+  - Large, crisp color-coded GPU satellite markers with contrast rims, subtle selection reticle pulse, hover tooltips, collision-avoided labels, and click-to-inspect. Crewed stations and non-Starlink groups are enabled by default so markers remain legible; the Starlink shell (10,000+ objects) can be enabled with one click.
+  - Orbit trajectory, past/future ground tracks, 5°-mask coverage footprint, nadir line, and observer line-of-sight link.
+  - Camera track-lock (`Track` or `T`), zoom/fit controls, slow auto-rotation, PNG globe snapshots, and an interactive 2D fallback map when WebGL is unavailable.
+  - Catalog search (name or NORAD ID across all groups), category filters and presets, Priority/Name/Altitude/Inclination sorting, browser-local favorites and recent objects, and session-only TLE import with checksum/catalog validation.
+  - Live telemetry inspector: altitude, inertial velocity, subpoint coordinates, orbital regime, inclination, period, apogee/perigee, eccentricity, mean motion, sunlight/eclipse state, footprint diameter, TLE epoch age, session altitude sparkline, next-pass countdown, and JSON/TLE export.
+  - Simulation clock: play/pause, 1×/10×/60×/600× time rate, ±12-hour offset scrub, and instant return to live time. All positions are propagated for the selected simulation time, never faked.
+  - Side-by-side comparison of up to 4 satellites with CSV export and a global command palette (`Ctrl+K` / `⌘K`).
+- **Pass Planner**
+  - Real geometric visibility windows computed locally from SGP4 above a configurable elevation mask (5°/10°/15°/20°) and horizon (12h/24h/48h).
+  - Preset cities, major spaceports, manual latitude/longitude, or permission-gated browser geolocation.
+  - HiDPI 2D ground-track map with Natural Earth coastlines, real solar night shading, coverage ring, and observer link; interactive polar skyplot; pass geometry detail; inclination-envelope explanation when a station can never see an orbit; CSV export; and an in-browser pass notification option (active while the tab remains open).
+- **Space Environment**
+  - Solar wind speed/density dual-axis chart and planetary Kp bar chart (prefers live NOAA feeds, falls back to scheduled repository snapshots with explicit timestamps and freshness labels).
+  - Logarithmic GOES X-ray flux chart with A/B/C/M/X class bands, flare event summary, NASA EONET open natural events, and USGS M2.5+ earthquakes with last-good-cache handling.
+
+## Architecture
+
+```
+index.html                         Native ES-module production entry served by GitHub Pages
+src/
+  index.html                       Vite HTML entry (Vite root is src/)
+  main.js                          Bootstrap, view routing, shortcuts, timers
+  core.js                          TLE parser, NOAA normalizers, SGP4 pass/elevation math
+  data-client.js                   Fetch with timeout, validation, in-flight dedupe, last-good cache
+  styles/                          Design tokens, layout, and component styles
+  orbit/                           Pure analytics, pass geometry, simulation clock, propagation client
+  workers/propagator.worker.js     Off-main-thread SGP4 propagation for the full catalog
+  scene/                           Three.js EarthScene and custom GLSL shaders
+  data/                            Catalog loader and NOAA/EONET/USGS services (+ compact land polygons)
+  ui/                              Tracker, Pass Planner, Space Environment, 2D map & fallback controllers
+  components/                      Compare drawer and command palette
+scripts/                           Python TLE/NOAA validators and build copy helper
+tests/                             Node unit/contract tests and Python validator tests
+data/                              Scheduled CelesTrak TLE and NOAA snapshots (updated by GitHub Actions)
+assets/                            Earth day/night/bump textures
+```
+
+On GitHub Pages, `three` and `satellite.js` load as pinned ESM builds from jsDelivr via the root import map; with `npm install` / Vite they also bundle locally into `dist/`. Typography uses Barlow Condensed and IBM Plex Mono/Sans from Google Fonts with local system fallbacks.
+
+## Local development
+
+Requires Node 20+ and Python 3.
+
+```sh
+npm install
+npm run dev        # Vite dev server at http://localhost:5173
+npm test           # Node unit/contract tests + Python validator tests
+npm run build      # Production bundle in dist/
+npm run preview    # Serve built dist/ at http://localhost:4173
+```
+
+To test the **exact production native ESM mode** locally (the same files GitHub Pages serves), serve the repository root directly:
 
 ```sh
 python3 -m http.server 4173 --bind 0.0.0.0
 ```
 
-Open `http://localhost:4173`. Earth basemaps are bundled locally from the three-globe example assets. Three.js and `satellite.js` are loaded from pinned jsDelivr module URLs; weather, air-quality, marine, NASA EONET, and USGS requests are made by the browser. Those features therefore need a working network connection and provider CORS access. The catalog and bundled snapshots remain available when individual provider requests fail, subject to the browser's local cache.
+## Deployment to GitHub Pages (zero build step)
 
-## Workflows
+GitHub Pages serves this repository from the **`main` branch root**, and root `index.html` is a **native ES-module entry point**:
 
-- **Explore:** inspect the bundled CelesTrak TLE catalog on a 3D Earth, search and filter objects, inspect derived orbital elements, save browser-local favorites, compare up to three objects, and import a standard TLE file for the current page session.
-- **Monitor:** review the NOAA space-weather snapshots, Open-Meteo weather and CAMS air-quality model estimates, marine point estimates, NASA EONET open events, USGS earthquakes, provider status, and world clocks.
-- **Analyze:** estimate geometric passes above a 10-degree elevation threshold for an approximate city center or explicitly permitted browser location; plot a sampled ground track and altitude profile from the selected elements; and replay propagation on a timeline.
+- `<script type="importmap">` maps `three` (`0.188.0`) and `satellite.js` (`6.0.2`) to pinned jsDelivr ESM modules with CORS enabled.
+- All application modules, styles, Earth textures, and TLE data load directly from `./src/`, `./assets/`, and `./data/` — **no Actions build, bundle upload, or Pages settings change is required**. Edits pushed to `main` go live automatically (typically within a minute).
+- The propagation Web Worker (`src/workers/propagator.worker.js`) is a native ES module worker that imports `satellite.js` from jsDelivr, so SGP4 runs off the main thread in production without bundling.
+- TLE and NOAA snapshot refreshes from `.github/workflows/update-space-data.yml` update `data/` directly and take effect on the next browser fetch (`cache: "no-cache"`).
 
-Favorites and Monitor section order are stored in browser local storage when available. Imported TLEs and device coordinates are not uploaded or persisted by this application. Device location is requested only when the user chooses **Use device location**; pass calculations run in the page.
+`src/index.html` is the Vite entry used by `npm run dev` and `npm run build` to produce a self-contained bundled `dist/` (used for local preview bundles and offline packaging). Root `index.html` and `src/index.html` share the same markup with only entry URLs differing (`./src/main.js` + `./src/styles/*.css` on root, `./main.js` + `./styles/*.css` in Vite). Keep them in sync if you edit page markup; a contract test checks that the root native entry and its styles/scripts exist.
 
 ## Data interpretation and limits
 
-- TLEs are element sets, not direct observations. Positions are SGP4 estimates; their accuracy degrades with element age. The app reports element epochs and flags future epochs.
-- The repository's NOAA files are scheduled snapshots, not a live alert feed. Observation times, snapshot metadata, browser-cache state, delays, and unavailable feeds are shown separately where the provider reports enough information. An empty event result is kept distinct from a failed request.
-- Weather, CAMS air quality, and marine values are numerical-model estimates at the selected city or reference point, not local sensor measurements or regional averages.
-- Replay reconstructs motion from the currently selected TLE; it is **not** an archived historical track. Pass estimates omit terrain, buildings, refraction, and local obstructions and are not a guarantee of visibility.
-- The application is for education and visualization, not navigation, collision avoidance, emergency response, or official forecasting. It is independent of NASA, NOAA, CelesTrak, Open-Meteo, and USGS.
+- TLEs are orbital element sets, not direct observations. Positions are SGP4/SDP4 estimates whose accuracy degrades with element age; epoch timestamps and ages are shown.
+- Scheduled NOAA repository snapshots carry their retrieval metadata; live NOAA upgrades and cached fallbacks are labeled separately. Observation timestamps are distinct from fetch times.
+- Pass predictions are geometric above the chosen elevation mask and omit terrain, buildings, and atmospheric refraction.
+- Favorites, recents, display preferences, and ground-station coordinates are stored only in browser `localStorage` (not synced across devices). Imported TLEs last only for the current page session. Device location is requested only on explicit user action and is never uploaded.
+- This application is for education and visualization. It is **not** for navigation, collision avoidance, or emergency response and is independent of NASA, NOAA, and CelesTrak.
 
-## Data refresh workflow
+## Credits
 
-`.github/workflows/update-space-data.yml` downloads the six CelesTrak groups and NOAA snapshots on a 30-minute schedule or manual dispatch. It validates TLE checksums/catalog pairing and NOAA record shapes, bounds the solar-wind history, writes snapshot metadata, and commits changed data using the GitHub Actions token. The workflow itself was not run as part of local development.
-
-## Development checks
-
-```sh
-npm run check
-npm test
-```
-
-The test command runs the Node.js unit/contract tests and Python snapshot-validation tests. No build step or project npm dependencies are required.
-
-## Attribution
-
-Created by Aarush Balamurugan. Public-data sources are linked in the application's footer.
-
-Earth texture assets are from [three-globe example imagery](https://github.com/vasturiano/three-globe/tree/master/example/img).
+See `CREDITS.md` for bundled imagery, coastline geometry, fonts, and open-source libraries.
