@@ -73,6 +73,9 @@ export class TrackerController {
     document.querySelectorAll("[data-list-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this.listMode = btn.dataset.listMode;
+        // Switching list scope clears an active search term so Saved/Recent never hide their own rows.
+        this.query = "";
+        $("catalogSearch").value = "";
         document.querySelectorAll("[data-list-mode]").forEach((b) => b.classList.toggle("is-active", b === btn));
         this.visibleLimit = 90;
         this.renderList();
@@ -444,6 +447,8 @@ export class TrackerController {
 
   updateProfile(item) {
     this.altHistory = [];
+    this.lastHistoryPush = 0;
+    $("altRangeLabel").textContent = "Sampling…";
     this.lastNextPassCompute = -Infinity;
     this.nextPassCache = null;
     $("profileEmpty").hidden = true;
